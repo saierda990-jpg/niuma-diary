@@ -1,0 +1,337 @@
+import AppKit
+import WebKit
+import ServiceManagement
+
+struct PanelState: Encodable {
+    let version:String
+    let plan:Schedule, legacy:Schedule, city:City, offset:Int
+    let timestamp: Double, sky: CityWeather?
+    let key: String, minute: Int, weekday: Int, countdown: String?
+    let book: Book, worked: Int, earliest: Int?, status: String
+    let login: Bool, approval: Bool, visible: Bool, reduce: Bool
+}
+@MainActor
+final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKScriptMessageHandler, WKNavigationDelegate {
+    var item: NSStatusItem!
+    let panel = NSPopover()
+    var web: WKWebView!
+    var ledger: Ledger!
+    var cityQuery=0
+    var lastStage=""
+    private var firstInstall = CommandLine.arguments.contains("--first-install")
+    var ready = false
+    var weather: CityWeather?
+    var nextForecast=Date.distantPast
+    var fetching=false
+    var pendingCelebration: String?
+    var problem = ""
+    var lastMinute = ""
+    var clockTimer: Timer?
+    let preview = CommandLine.arguments.contains("--preview")
+    var sampleDate: Date?
+    var previewWindow: NSWindow?
+    var previewFolder: URL?
+    var current: Moment { Moment(sampleDate ?? Date(),rollover:ledger?.book.rules.rollover ?? 360) }
+    var isVisible: Bool { preview || panel.isShown }
+    var unlockName = Notification.Name("com.apple.screenIsUnlocked")
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let fm = FileManager.default
+        var folder = fm.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("牛马日记")
+        if preview {
+            folder = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            previewFolder = folder
+            unlockName = Notification.Name("local.ranchdiary.test."+UUID().uuidString)
+            let f = DateFormatter()
+            f.dateFormat="yyyy-MM-dd HH:mm"
+            sampleDate=f.date(from:"2026-12-24 09:37")
+        }
+        do { ledger = try Ledger(folder.appendingPathComponent("records.json")) }
+        catch {
+            let a = NSAlert()
+            a.messageText="无法读取牛马日记记录"
+            a.informativeText="已保留原文件，请检查记录文件和访问权限。"+error.localizedDescription
+            a.runModal()
+            NSApp.terminate(nil); return
+        }
+        if !preview {
+            item = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
+            if let button=item.button {
+                button.image=NSImage(systemSymbolName:"clock.badge.checkmark",accessibilityDescription:"牛马日记")
+                button.imagePosition = .imageLeading
+                button.font = .monospacedDigitSystemFont(ofSize:NSFont.systemFontSize,weight:.regular)
+                button.target=self; button.action = #selector(clicked)
+                button.sendAction(on:[.leftMouseUp,.rightMouseUp])
+            }
+        }
+        DistributedNotificationCenter.default().addObserver(self,selector:#selector(unlocked(_:)),name:unlockName,object:nil,suspensionBehavior:.deliverImmediately)
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.userContentController.add(self,name:"clock")
+        let size = NSSize(width:460,height:582)
+        web = WKWebView(frame:NSRect(origin:.zero,size:size),configuration:config)
+        web.navigationDelegate=self
+        web.underPageBackgroundColor=NSColor(red:0.027,green:0.114,blue:0.173,alpha:1)
+        let controller=NSViewController()
+        controller.view=web
+        if preview {
+            let w=NSWindow(contentRect:web.frame,styleMask:[.borderless],backing:.buffered,defer:false)
+            w.contentViewController=controller; w.center(); w.orderFrontRegardless()
+            previewWindow=w
+        } else {
+            panel.behavior = .transient
+            panel.delegate=self
+            panel.contentViewController=controller
+            panel.contentSize=size
+            panel.appearance=NSAppearance(named:.darkAqua)
+        }
+        loadPanel()
+        refresh()
+        if preview {
+            DispatchQueue.main.asyncAfter(deadline:.now()+30){exit(2)}
+        } else {
+            let nextSecond = Date(timeIntervalSince1970:floor(Date().timeIntervalSince1970)+1)
+            let timer = Timer(fireAt:nextSecond,interval:1,target:self,selector:#selector(tick),userInfo:nil,repeats:true)
+            clockTimer=timer
+            RunLoop.main.add(timer,forMode:.common)
+            NSWorkspace.shared.notificationCenter.addObserver(self,selector:#selector(tick),name:NSWorkspace.didWakeNotification,object:nil)
+        }
+    }
+    func loadPanel() {
+        ready=false
+        let url=Bundle.main.url(forResource:"index",withExtension:"html")!
+        web.loadFileURL(url,allowingReadAccessTo:url.deletingLastPathComponent())
+    }
+    func webViewWebContentProcessDidTerminate(_ view: WKWebView) { loadPanel() }
+    func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool {
+        if !preview && !panel.isShown { show() }
+        return true
+    }
+    @objc func clicked() {
+        if NSApp.currentEvent?.type == .rightMouseUp {
+            let menu=NSMenu()
+            let open = menu.addItem(withTitle:"打开牛马日记",action:#selector(show),keyEquivalent:"")
+            open.target=self
+            menu.addItem(.separator())
+            menu.addItem(withTitle:"退出牛马日记",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
+            item.menu=menu;item.button?.performClick(nil);item.menu=nil
+        } else if panel.isShown { panel.performClose(nil) } else { show() }
+    }
+    @objc func show() {
+        guard let button=item?.button else {return}
+        NSApp.activate(ignoringOtherApps:true)
+        if ready { js("resetPanel()") }
+        panel.show(relativeTo:button.bounds,of:button,preferredEdge:.minY)
+        panel.contentViewController?.view.window?.makeKey()
+        refresh()
+    }
+    func popoverDidShow(_ notification:Notification) { refresh() }
+    func popoverDidClose(_ notification:Notification) { refresh() }
+    func js(_ script:String) {
+        web.evaluateJavaScript(script){ _,error in
+            if let error { NSLog("牛马日记面板 %@",error.localizedDescription) }
+        }
+    }
+    func message(_ text:String) {
+        if let data=try? JSONEncoder().encode(text) { js("note("+String(decoding:data,as:UTF8.self)+")") }
+    }
+    func refresh() {
+        let m=current, b=ledger.book, s=b.days[m.key]
+        let status=s?.status(at:m.minute) ?? (b.skipped==m.key ? "今日休息":"未打卡")
+        let countdown=s?.countdown(at:m)
+        item?.button?.title=" "+(problem.isEmpty ? (countdown ?? status):"保存失败")
+        item?.button?.toolTip=problem.isEmpty ? "牛马日记 · "+status : problem
+        guard ready else {return}
+        let login = SMAppService.mainApp.status
+        syncSky()
+        let city=b.city ?? .shenzhen, date=sampleDate ?? Date()
+        let offset=TimeZone(identifier:city.timezone)?.secondsFromGMT(for:date) ?? 28800
+        let state=PanelState(version:Releases.current,plan:b.rules,legacy:Schedule(),city:city,offset:offset,timestamp:(sampleDate ?? Date()).timeIntervalSince1970,sky:b.weather == false ? nil : weather,key:m.key,minute:m.minute,weekday:m.weekday,countdown:countdown,book:b,worked:s?.worked(at:m.minute) ?? 0,earliest:s?.earliest,status:status,login:login == .enabled,approval:login == .requiresApproval,visible:isVisible,reduce:NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        if let data=try? JSONEncoder().encode(state) {
+            js("render("+String(decoding:data,as:UTF8.self)+")")
+        }
+        if isVisible && pendingCelebration==m.key {pendingCelebration=nil;js("success('已自动记录上班时间',true)")}
+        if isVisible && !problem.isEmpty {message(problem)}
+    }
+    @discardableResult func change(_ mut:(inout Book)->Bool)->Bool {
+        do {
+            let saved=try ledger.update(mut)
+            if saved {problem=""}
+            refresh()
+            return saved
+        } catch {
+            problem="未能保存，请检查磁盘和文件权限"
+            refresh();return false
+        }
+    }
+    @objc func unlocked(_ note:Notification) {
+        let now=current
+        guard note.name==unlockName else {return}
+        if change({$0.unlock(now)}) {
+            pendingCelebration=now.key; refresh()
+        }
+    }
+    @objc func tick() {
+        let m=current, stamp=m.key+"-"+String(m.minute)
+        if stamp==lastMinute {
+            // Only the digits change between minute boundaries. Avoid rendering
+            // the entire WebView, reading settings or fetching weather each second.
+            guard let shift=ledger.book.days[m.key],m.minute<shift.earliest,
+                  let text=shift.countdown(at:m) else {return}
+            if problem.isEmpty { item?.button?.title=" "+text }
+            if ready && isVisible, let data=try? JSONEncoder().encode(text) {
+                js("updateCountdown("+String(decoding:data,as:UTF8.self)+")")
+            }
+            return
+        }
+        lastMinute=stamp
+        refresh()
+        let b=ledger.book
+        if let s=b.days[m.key] {
+            if !preview && b.stages==true && s.end==nil && s.rules.lunch &&
+               (m.minute==s.rules.lunchFrom || m.minute==s.rules.lunchTo) && lastStage != stamp {
+                lastStage=stamp
+                let pause=m.minute==s.rules.lunchFrom
+                let alert=NSAlert()
+                alert.messageText=pause ? "上午完成，午休啦！":"午休结束，下午加油！"
+                alert.informativeText=pause ? "小黑耳也开饭了。"+Moment.format(s.rules.lunchTo)+" 继续工作。" : "预计 "+Moment.format(s.earliest)+" 可以下班。"
+                alert.addButton(withTitle:"知道了")
+                NSApp.activate(ignoringOtherApps:true)
+                alert.runModal()
+            }
+            if b.evening && s.end==nil && m.minute>=s.earliest && b.eveningShown != m.key {
+                if change({$0.eveningShown=m.key;return true}) { remind(morning:false) }
+            }
+        } else if b.morning && (2...6).contains(m.weekday) && m.minute>=b.rules.remind && m.minute<b.rules.minimum && b.skipped != m.key && b.morningShown != m.key && (b.snooze ?? .distantPast) <= Date() {
+            if change({$0.morningShown=m.key;return true}) { remind(morning:true) }
+        }
+    }
+    func remind(morning:Bool) {
+        let a=NSAlert()
+        a.messageText=morning ? "今天还没有上班记录":"已到下班时间"
+        a.informativeText=morning ? "打开牛马日记记录上班时间，或稍后再提醒。":"可以打下班卡了。"
+        a.addButton(withTitle:"打开牛马日记")
+        a.addButton(withTitle:morning ? "10 分钟后提醒":"知道了")
+        if morning {a.addButton(withTitle:"今天休息")}
+        let key=current.key
+        NSApp.activate(ignoringOtherApps:true)
+        let answer=a.runModal()
+        if answer == .alertFirstButtonReturn {show()}
+        else if morning && current.key==key {
+            change { b in
+                if answer == .alertSecondButtonReturn {
+                    b.snooze=Date().addingTimeInterval(600); b.morningShown=nil
+                } else {b.skipped=key}
+                return true
+            }
+        }
+    }
+    func userContentController(_ controller:WKUserContentController,didReceive message:WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let body=message.body as? [String:Any],let action=body["action"] as? String else{return}
+        let key=body["key"] as? String ?? "", m=current
+        var saved=false
+        switch action {
+        case "ready":
+            ready=true;refresh()
+            if !preview && CommandLine.arguments.contains("--show") && !panel.isShown {show()}
+            // Only the installer requests this, once on a clean user profile.
+            if !preview && firstInstall {
+                firstInstall=false
+                if SMAppService.mainApp.status == .notRegistered {
+                    do { try SMAppService.mainApp.register() }
+                    catch { self.message("请在牛马日记的设置中开启登录自启") }
+                    refresh()
+                }
+                if SMAppService.mainApp.status == .requiresApproval {
+                    self.message("请在系统设置的登录项中允许牛马日记启动")
+                }
+            }
+            if preview { runPreview() }
+            return
+        case "arrive" where key==m.key: saved=change{$0.arrive(m)}
+        case "finish" where key==m.key: saved=change{$0.finish(m)}
+        case "edit":
+            guard let a=body["start"] as? Int else{return}
+            saved=change{$0.edit(key,a,body["end"] as? Int,now:m)}
+        case "remove":
+            saved=change{
+                guard $0.days.removeValue(forKey:key) != nil else{return false}
+                if key==m.key {$0.skipped=key}
+                return true
+            }
+        case "checkUpdate":
+            if !preview {checkRelease()}
+            return
+        case "releases":
+            if !preview { NSWorkspace.shared.open(Releases.page) }
+            return
+        case "schedule":
+            guard let raw=body["value"],let data=try? JSONSerialization.data(withJSONObject:raw),
+                  let plan=try? JSONDecoder().decode(Schedule.self,from:data),plan.valid else {
+                js("scheduleError('请检查时间范围和每日工时')");return
+            }
+            let today=Moment(sampleDate ?? Date(),rollover:plan.rollover).key
+            if let active=ledger.book.days[m.key], active.end==nil,
+               (today != m.key || active.start<plan.rollover || active.start>=1440+plan.rollover) {
+                js("scheduleError('新换日时间会改变今天的打卡日期，请下班后再修改')");return
+            }
+            if change({$0.apply(plan,today:today);return true}) {
+                js("scheduleSaved()")
+            } else {js("scheduleError('保存失败，请检查记录文件权限')")}
+            return
+        case "searchCity":
+            guard let query=body["query"] as? String, !query.isEmpty,query.count<=60 else{return}
+            searchCity(query)
+            return
+        case "city":
+            guard let raw=body["value"],let data=try? JSONSerialization.data(withJSONObject:raw),
+                  let city=try? JSONDecoder().decode(City.self,from:data),city.valid else{return}
+            cityQuery+=1;weather=nil;nextForecast = .distantPast
+            if change({$0.city=city;return true}) {js("citySaved()")}
+            return
+        case "toggle":
+            guard let v=body["value"] as? Bool else{return}
+            if key=="weather" {weather=nil;nextForecast = .distantPast}
+            if key=="login" {
+                guard !preview else{return}
+                do {
+                    if v {try SMAppService.mainApp.register()} else {try SMAppService.mainApp.unregister()}
+                    refresh()
+                    if SMAppService.mainApp.status == .requiresApproval {SMAppService.openSystemSettingsLoginItems()}
+                } catch {refresh();self.message("请在系统设置的登录项中调整启动选项")}
+            } else {
+                change {b in
+                    switch key {
+                    case "auto":b.auto=v
+                    case "weekdaysOnly":b.weekdaysOnly=v
+                    case "stages":b.stages=v
+                    case "weather":b.weather=v
+                    case "morning":b.morning=v
+                    case "evening":b.evening=v
+                    default:return false
+                    }
+                    return true
+                }
+            }
+            return
+        case "files":
+            guard !preview else{return}
+            let dir=ledger.location.deletingLastPathComponent()
+            do {try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true);NSWorkspace.shared.open(dir)}
+            catch {self.message("无法打开记录文件夹")}
+            return
+        case "quit": NSApp.terminate(nil);return
+        default:refresh();return
+        }
+        if saved {
+            pendingCelebration=nil
+            js("success('已保存',"+((action=="arrive" || action=="finish") ? "true":"false")+")")
+        } else if problem.isEmpty { self.message("请检查日期和打卡时间") }
+    }
+}
+MainActor.assumeIsolated {
+let application = NSApplication.shared
+let delegate = RanchDiary()
+application.setActivationPolicy(.accessory)
+application.delegate = delegate
+withExtendedLifetime(delegate) { application.run() }
+}

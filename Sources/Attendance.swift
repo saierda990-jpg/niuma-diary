@@ -1,0 +1,162 @@
+import Foundation
+
+struct Schedule: Codable, Equatable {
+    var rollover=360, unlockFrom=570, unlockTo=645, late=600, remind=600
+    var lunch=true, lunchFrom=720, lunchTo=810
+    var automatic=false, typical=540, minimum=1110, hours=480
+    var goal: Int { automatic ? net(typical, minimum) : hours }
+    func net(_ start:Int, _ stop:Int) -> Int {
+        let pause = lunch ? max(0,min(stop,lunchTo)-max(start,lunchFrom)) : 0
+        return max(0,stop-start-pause)
+    }
+    func departure(_ start:Int) -> Int {
+        var target = start+goal
+        if lunch && start < lunchTo && target > lunchFrom {
+            target += lunchTo-max(start,lunchFrom)
+        }
+        return max(minimum,target)
+    }
+    var valid: Bool {
+        guard (0..<720).contains(rollover),
+              [unlockFrom,unlockTo,late,remind,typical,minimum,lunchFrom,lunchTo].allSatisfy({(0..<1440).contains($0)}),
+              rollover<=unlockFrom, unlockFrom<=unlockTo, unlockTo<minimum,
+              rollover<=late,late<minimum,rollover<=remind,remind<minimum,
+              rollover<=typical,typical<minimum, (1..<1440).contains(hours),
+              !lunch || (rollover<=lunchFrom && lunchFrom<lunchTo && lunchTo<minimum)
+        else {return false}
+        return goal>0 && departure(unlockTo)<1440+rollover
+    }
+}
+
+struct Shift: Codable, Equatable {
+    var start: Int
+    var end: Int?
+    var automatic = false
+    var schedule: Schedule?
+    var rules: Schedule { schedule ?? Schedule() }
+    var earliest: Int { rules.departure(start) }
+    func countdown(at now: Moment) -> String? {
+        guard end == nil else { return nil }
+        let r=rules
+        var label="距下班",target=earliest
+        if r.lunch && now.minute < r.lunchTo {
+            if now.minute < r.lunchFrom { label="距午休";target=r.lunchFrom }
+            else { label="午休剩余";target=r.lunchTo }
+        }
+        let left = (target-now.minute)*60-now.second
+        guard left>0 else { return "可下班" }
+        return label+String(format:" %02d:%02d:%02d",left/3600,left/60%60,left%60)
+    }
+    func worked(at now:Int) -> Int { rules.net(start,end ?? now) }
+    func status(at now:Int) -> String {
+        if let end {return end < earliest ? "早退" : "已下班"}
+        if now>=earliest {return "可以下班"}
+        if rules.lunch && now>=rules.lunchFrom && now<rules.lunchTo {return "午休中"}
+        return "工作中"
+    }
+}
+
+struct City: Codable, Equatable {
+    let name:String, latitude:Double, longitude:Double, timezone:String
+    var admin1:String?
+    var country:String?
+    static let shenzhen=City(name:"深圳",latitude:22.54,longitude:114.06,timezone:"Asia/Shanghai")
+    var valid:Bool {
+        !name.isEmpty && name.count<=100 && (-90...90).contains(latitude) && (-180...180).contains(longitude) && TimeZone(identifier:timezone) != nil
+    }
+}
+
+struct Moment {
+    let key: String
+    let minute: Int
+    let weekday: Int
+    let second: Int
+    init(_ date: Date, rollover:Int=360) {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = .current
+        second = cal.component(.second, from:date)
+        let clock = cal.component(.hour, from: date)*60 + cal.component(.minute, from: date)
+        let day = clock < rollover ? cal.date(byAdding: .day,value: -1,to: date)! : date
+        minute = clock < rollover ? clock + 1440 : clock
+        weekday = cal.component(.weekday,from: day)
+        let d = cal.dateComponents([.year,.month,.day],from: day)
+        key = String(format:"%04d-%02d-%02d", d.year!, d.month!, d.day!)
+    }
+    static func format(_ t: Int) -> String {
+        String(format:"%02d:%02d", t / 60 % 24, t % 60)
+    }
+}
+struct Book: Codable {
+    var days: [String: Shift] = [:]
+    var auto = true
+    var weekdaysOnly = false
+    var schedule: Schedule?
+    var city: City?
+    var stages: Bool?
+    var rules: Schedule {schedule ?? Schedule()}
+    mutating func apply(_ plan:Schedule, today:String) {
+        // A nil snapshot on legacy records always means the original rules.
+        schedule=plan
+        if let current=days[today],current.end==nil { days[today]?.schedule=plan }
+        snooze=nil
+    }
+    var weather: Bool?
+    var morning = false
+    var evening = true
+    var skipped: String?
+    var morningShown: String?
+    var eveningShown: String?
+    var snooze: Date?
+    mutating func unlock(_ m: Moment) -> Bool {
+        guard auto, (rules.unlockFrom...rules.unlockTo).contains(m.minute), skipped != m.key,
+              !weekdaysOnly || (2...6).contains(m.weekday) else { return false }
+        return arrive(m, automatic: true)
+    }
+    mutating func arrive(_ m: Moment, automatic: Bool = false) -> Bool {
+        guard days[m.key] == nil else { return false }
+        days[m.key] = Shift(start:m.minute,automatic:automatic,schedule:schedule)
+        return true
+    }
+    mutating func finish(_ m: Moment) -> Bool {
+        guard let s = days[m.key], m.minute >= s.start else { return false }
+        days[m.key]?.end = m.minute
+        return true
+    }
+    mutating func edit(_ key: String, _ start: Int, _ end: Int?, now: Moment) -> Bool {
+        let snapshot = days[key] == nil ? schedule : days[key]?.schedule
+        let base=(snapshot ?? Schedule()).rollover
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier:"en_US_POSIX")
+        fmt.dateFormat = "yyyy-MM-dd"
+        guard let parsed = fmt.date(from:key), fmt.string(from:parsed) == key, key <= now.key,
+              (base..<(base+1440)).contains(start), (start..<(base+1440)).contains(end ?? start),
+              key != now.key || (end ?? start) <= now.minute else { return false }
+        guard key == now.key || end != nil, end.map({$0 > start}) ?? true else { return false }
+        let keep = days[key]?.start == start && days[key]?.automatic == true
+        days[key] = Shift(start:start,end:end,automatic:keep,schedule:snapshot)
+        return true
+    }
+}
+
+// One writer, atomic replacement. A failed read never silently resets an existing file.
+final class Ledger {
+    let location: URL
+    private(set) var book: Book
+    init(_ url: URL) throws {
+        location = url
+        if FileManager.default.fileExists(atPath:url.path) {
+            book = try JSONDecoder().decode(Book.self,from: Data(contentsOf:url))
+        } else { book = Book() }
+    }
+    @discardableResult func update(_ change: (inout Book) -> Bool) throws -> Bool {
+        var copy = book
+        guard change(&copy) else { return false }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted,.sortedKeys]
+        let data = try encoder.encode(copy)
+        try FileManager.default.createDirectory(at:location.deletingLastPathComponent(),withIntermediateDirectories:true)
+        try data.write(to:location,options:.atomic)
+        book = copy
+        return true
+    }
+}

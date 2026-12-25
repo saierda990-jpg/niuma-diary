@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline';  img-src 'self' file: data:">
+<link rel="stylesheet" href="panel.css">
+<title>牛马日记</title></head>
+<body>
+<header><strong><canvas width="19" height="16" id="logo"></canvas>牛马日记</strong>
+<nav><button data-tab="today">今天</button><button data-tab="month">月报</button><button data-tab="settings">设置</button></nav></header>
+<main id="today">
+<div class="row date"><span id="date"></span><span id="weatherLabel"></span><b id="status"></b></div>
+<div class="pasture"><canvas id="meadow" width="194" height="96" role="img" aria-label="像素牧场里的牛和马"></canvas>
+</div>
+<div class="stats">
+<div class="times">
+<button id="editIn"><span>上班时间 <em id="source"></em></span><strong id="start"></strong></button>
+<button id="editOut"><span id="outLabel">预计下班</span><strong id="end"></strong></button>
+</div>
+<div class="row meter"><span id="worked"></span><span id="remaining"></span></div><div id="track"><div id="bar"></div></div>
+<div id="stagesRow" hidden><span><b></b><i></i></span><span><b></b><i></i></span><span><b></b><i></i></span></div>
+</div>
+<button class="primary" id="punch"></button>
+<div id="hint"></div>
+</main>
+<main id="month" hidden>
+<div class="row"><button id="prev" aria-label="上个月">‹</button><strong id="monthName"></strong><button id="next" aria-label="下个月">›</button></div>
+<div class="summary" id="summary"></div>
+<div id="calendar"></div>
+<div class="legend">
+<span><i class="met"></i>达标</span><span><i class="missing"></i>缺卡</span><span><i class="pending"></i>进行中或未达标</span>
+
+</div>
+
+</main>
+<main id="settings" hidden>
+<h3>公司作息</h3>
+<button id="openPlan"><div><strong id="planHeadline"></strong><small id="planSub"></small></div><b>调整 ›</b></button>
+<h3>自动打卡</h3><section>
+<label>解锁 Mac 时打上班卡<input type="checkbox" id="auto"></label>
+<p id="autoHint"></p>
+<label>仅周一至周五<input type="checkbox" id="weekdaysOnly"></label>
+<label>登录时启动牛马日记<input type="checkbox" id="login"></label>
+<p id="loginHint"></p></section>
+<h3>分段提醒</h3><section>
+<label><span id="morningLabel"></span><input type="checkbox" id="morning"></label>
+<label>午休开始和结束时提醒<input type="checkbox" id="stages"></label>
+<label>到点提醒下班<input type="checkbox" id="evening"></label></section>
+<h3>牧场天气</h3><section>
+<div class="row weatherRow"><button id="openCity"><span id="cityName"></span> <b>切换 ›</b></button><small>Open-Meteo</small><input aria-label="实时天气" type="checkbox" id="weather"></div>
+</section>
+<div class="row updateRow"><span id="version"></span><button id="checkUpdate">检查更新</button></div>
+<div class="row"><button id="files">打开记录文件夹</button><button id="quit">退出牛马日记</button></div>
+</main>
+<dialog id="updates"><h2>更新牛马日记</h2><p id="updateInfo" role="status"></p>
+<div class="row"><button id="dismissUpdate">关闭</button><button id="releases" class="primary">打开发布页 ↗</button></div></dialog>
+<dialog id="planDialog" aria-labelledby="planTitle">
+<form id="planForm" novalidate>
+<h2 id="planTitle">公司作息</h2>
+<div class="seg"><button type="button" id="directMode">直接填工时</button><button type="button" id="calcMode">按上下班推算</button></div>
+<div class="planRow"><span id="modeLabel">每日净工时</span><input id="hours" aria-label="每日净工时"><input id="typical" aria-label="通常上班时间" hidden><em id="unit">时 : 分</em><span id="until">至</span><input id="minimum" aria-label="公司下班时间"></div>
+<div class="planRow" id="minRow"><span>最早下班</span></div>
+<div class="planRow"><label>午休<input id="useLunch" type="checkbox"></label><input id="lunchFrom" aria-label="午休开始"><span>至</span><input id="lunchTo" aria-label="午休结束"></div>
+<div class="planRow"><span>解锁打卡时段</span><input id="unlockFrom" aria-label="自动打卡开始"><span>至</span><input id="unlockTo" aria-label="自动打卡结束"></div>
+<div class="planRow"><span>最迟上班</span><input id="late" aria-label="最迟上班"><span>缺卡提醒</span><input id="remind" aria-label="缺卡提醒"></div>
+<div class="planRow"><span>每天换日</span><input id="rollover" aria-label="换日时间"></div>
+<div id="estimate" aria-live="polite"></div>
+<div class="row"><button type="button" id="resetPlan">恢复默认</button><button type="button" id="closePlan">取消</button><button id="commitPlan" class="primary">保存作息</button></div>
+</form></dialog>
+<dialog id="cityDialog" aria-labelledby="cityTitle"><h2 id="cityTitle">天气城市</h2>
+<form id="findCity" class="row"><input type="search" placeholder="输入城市名或拼音" id="cityQuery" aria-label="天气城市" maxlength="60" required><button>搜索</button></form>
+<p id="cityInfo" role="status"></p><div id="cityList"></div>
+<p>牧场昼夜跟随所选城市，打卡和提醒使用 Mac 本地时间。</p>
+<div class="row"><button id="closeCity">取消</button></div></dialog>
+<dialog id="editor" aria-labelledby="editTitle"><form id="edit" novalidate>
+<h2 id="editTitle"></h2>
+<label>上班时间<input id="a" required type="text" inputmode="numeric" autocomplete="off" placeholder="--:--" maxlength="5"></label>
+<label>下班时间<input id="z" type="text" inputmode="numeric" autocomplete="off" placeholder="--:--" maxlength="5"></label>
+<p id="detail" aria-live="polite"></p>
+<p id="timeHelp"></p>
+<p id="validation" role="alert"></p>
+<div class="row"><button type="button" id="remove">删除记录</button><button type="button" id="cancel">取消</button><button class="primary" id="saveEdit">保存</button></div>
+</form></dialog>
+<dialog id="confirm"><h2 id="question"></h2><p id="explain"></p><div class="row"><button id="no">取消</button><button id="yes" class="primary">确认</button></div></dialog>
+<div role="status" id="notice" hidden></div>
+<script src="pasture.js"></script><script src="ranch.js"></script><script src="panel.js"></script>
+</body></html>

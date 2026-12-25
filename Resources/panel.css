@@ -1,0 +1,147 @@
+:root{color-scheme:dark;--bg:#071d2c;--panel:#0f3043;--ink:#f3fcff;--sub:#a2c7d5;--teal:#61e5cd;--gold:#ffd078;--line:#25495c}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px -apple-system,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums;padding:14px 16px 12px;user-select:none;-webkit-user-select:none}
+header,nav,.row,strong,button,.times,.summary,label{display:flex;align-items:center}
+header,.row,label{justify-content:space-between}
+strong{font-size:18px;letter-spacing:.4px;gap:9px}
+#logo{image-rendering:pixelated;width:33px;height:28px}
+button{border:0;border-radius:8px;cursor:pointer;justify-content:center;color:var(--ink);font:inherit;font-weight:600;background:#173e52;height:34px;padding:0 14px;gap:5px;white-space:nowrap}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button:hover:enabled{filter:brightness(1.15)}
+button:active:enabled{transform:translateY(1px)}
+button:disabled{opacity:.38;cursor:default}
+nav{gap:3px}
+nav button{background:transparent;color:var(--sub);padding:0 11px;font-size:13px;height:29px}
+nav button[aria-pressed=true]{background:#194454;color:var(--teal)}
+.date{margin:15px 1px 12px;color:var(--sub);font-size:13px;line-height:20px}
+#status{color:var(--teal);display:flex;align-items:center;gap:6px}
+#status:before{content:"";width:7px;height:7px;background:currentColor;border-radius:50%}
+#status.warn,#validation,#remove{color:var(--gold)}
+.pasture{width:100%;aspect-ratio:194/96;border-radius:12px;overflow:hidden;position:relative;background:#125368;isolation:isolate}
+#meadow{image-rendering:pixelated;display:block;width:100%;height:100%;border:0}
+.stats,section,.summary{border-radius:12px;background:var(--panel);padding:17px 18px;margin:14px 0}
+.times button{position:relative;width:50%;background:transparent;flex-direction:column;align-items:start;padding:0;font-size:13px;color:var(--sub);height:54px;gap:3px}
+.times button+button{padding-left:20px;border-radius:0;border-left:1px solid var(--line)}
+.times strong{font:700 29px/34px ui-rounded,"SF Pro Rounded",system-ui;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:1px}
+.times button:first-child strong:after,.times button:last-child.editable strong:after{content:"";width:12px;height:12px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%2396baca' stroke-width='1.6' d='M2 14l3-1L14 4 11 1 2 10zM9 3l3 3'/%3E%3C/svg%3E") center/contain}
+#end{color:var(--teal)}em{font:500 11px -apple-system;color:var(--teal)}
+.meter{border-top:1px solid var(--line);margin:12px 0 9px;padding-top:11px;font-size:13px}
+#remaining,#hint,p{color:var(--sub)}
+#remaining{font-variant-numeric:tabular-nums}
+#today:has(#hint[hidden]) .stats{padding-block:24px;margin-block:19px}
+#today:has(#hint[hidden]) .meter{margin-top:15px;padding-top:14px}
+#track{height:8px;border-radius:2px;background:#24495a;overflow:hidden;position:relative}
+#track:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to right,transparent 0 calc(4.16667% - 2px),var(--panel) calc(4.16667% - 2px) 4.16667%)}
+#bar{height:100%;background:var(--teal)}
+.primary{background:var(--teal);color:#062d35;width:100%;height:44px;font-weight:750;font-size:16px;box-shadow:inset 0 -3px #0002;border-radius:10px}
+#punch.secondary{background:#1b485c;color:#e4f8ff}
+#hint{text-align:center;margin-top:12px;font-size:13px;line-height:17px}
+p{font-size:13px;line-height:1.55;margin:10px 0}
+h3{font-size:14px;color:var(--teal);margin:17px 0 8px}
+section{margin-top:0;padding:5px 14px}
+section p{font-size:12px;margin:0 0 8px}
+label{min-height:38px;font-weight:500}
+label+label{border-top:1px solid var(--line)}
+input[type=checkbox]{appearance:none;background:#37586b;width:34px;height:21px;border-radius:12px;padding:3px;cursor:pointer}
+input[type=checkbox]:before{content:"";display:block;background:white;border-radius:50%;width:15px;height:15px}
+input:checked{background:var(--teal)}
+input:checked:before{margin-left:auto;background:var(--bg)}
+input:disabled{opacity:.4}
+#month,#settings{margin-top:16px}
+#prev,#next{font-size:21px}
+.summary{justify-content:space-around;text-align:center;color:var(--sub);font-size:12px}
+.summary b{display:block;font-size:19px;color:var(--teal);margin-bottom:3px}
+#calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center}
+#calendar span{font-size:12px;color:var(--sub);padding:4px}
+#calendar button{height:40px;background:var(--panel);position:relative;padding:0 0 4px}
+#calendar button.now{box-shadow:inset 0 0 0 1px var(--teal)}
+#calendar button i,.legend i{display:inline-block;width:6px;height:6px;border-radius:50%}
+#calendar button i{position:absolute;bottom:4px;left:calc(50% - 3px)}
+i.met{background:#5ce59a}
+i.missing{background:#ff7077}
+i.pending{background:var(--gold)}
+.legend,.legend span{display:flex;align-items:center}
+.legend{gap:13px;font-size:12px;color:var(--sub);margin:14px 1px}
+.legend span{gap:5px}
+#calendar button:focus-visible{outline-offset:0}
+#editor input{text-align:center;font:600 20px/26px ui-monospace,monospace;letter-spacing:1px;user-select:text;-webkit-user-select:text}
+#editor input:focus{outline:2px solid var(--teal);outline-offset:1px}
+#editor input::placeholder{color:#7497aa}
+#detail{color:var(--teal);font-size:13px;margin:10px 0 4px}
+#validation:empty,#detail:empty{display:none}
+#timeHelp{font-size:12px;margin:6px 0;white-space:pre-line}
+#editor .row button{padding:0 11px}
+dialog{background:#102e40;color:var(--ink);border-radius:16px;border:1px solid #2a5a70;width:344px;padding:21px}
+dialog::backdrop{background:#001120b8;backdrop-filter:blur(5px)}
+dialog h2{font-size:18px;margin:0 0 9px}
+dialog label{height:54px}
+dialog input{background:#082234;color:white;font:600 17px system-ui;padding:6px;border:1px solid var(--line);border-radius:8px;width:136px}
+dialog .row{gap:7px;margin-top:14px}
+dialog .primary{height:34px;width:auto;font-size:14px;min-width:76px}
+#cancel{margin-left:auto}
+#notice{position:fixed;bottom:69px;left:50%;transform:translateX(-50%);padding:11px 18px;background:#03131ef5;border:1px solid var(--line);border-radius:9px;white-space:nowrap;max-width:95%;font-size:13px;box-shadow:0 4px 24px #0004}
+#notice{bottom:auto;top:89px;pointer-events:none}
+#month .summary{margin:10px 0;padding:12px}
+#month #calendar button{height:var(--day-height,44px);padding-bottom:6px}
+#calendar button i{bottom:6px}
+.legend{justify-content:center;gap:22px;margin-top:19px}
+#hint{margin-top:13px}
+#meadow{cursor:pointer}
+#settings p{margin:4px 0}
+#settings small{font-size:11px;color:var(--sub);margin:0 auto 0 8px}
+#weatherLabel{font-size:12px;color:#c5e5e4}
+#weatherLabel,#cityName{max-width:134px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#settings section p:empty{display:none}
+#settings .weatherRow{margin:0;height:38px}
+#openCity,#openPlan{background:transparent;padding:0}
+#openPlan{width:100%;padding:10px 14px;background:var(--panel);border-radius:12px;justify-content:space-between;text-align:left;height:64px}
+#openPlan strong{font-size:15px;letter-spacing:0}
+#settings #planSub{display:block;margin:5px 0 0;font-size:12px;font-weight:400}
+#openCity b,#openPlan b{font-size:13px;color:var(--teal);margin-left:6px}
+#planDialog,#cityDialog{width:404px;padding:20px;max-height:548px;overflow-y:auto}
+#planDialog input:not([type=checkbox]),#cityQuery{font:600 15px ui-monospace,monospace;user-select:text;-webkit-user-select:text;width:76px;text-align:center;border-radius:8px}
+#planDialog input:focus,#cityQuery:focus{outline:2px solid var(--teal)}
+#planDialog input[type=checkbox]{margin-left:9px;padding:3px;border:none;background:#37586b;width:34px;border-radius:12px}
+#planDialog input:checked{background:var(--teal)}
+#planDialog label{height:32px}
+#modeLabel,#minRow span{color:var(--ink)}
+#unit{font-size:12px;color:var(--sub)}
+.seg{display:flex;gap:3px;background:var(--bg);padding:3px;border-radius:10px;margin:12px 0 8px}
+.seg button{height:30px;flex:1;background:transparent;color:var(--sub);font-size:13px}
+.seg button[aria-pressed=true]{background:#245365;color:var(--teal)}
+.planRow{display:flex;align-items:center;gap:9px;min-height:44px;border-bottom:1px solid var(--line)}
+.planRow>:first-child{margin-right:auto}
+.planRow span:not(:first-child){color:var(--sub);font-size:13px}
+#estimate{background:var(--bg);color:var(--teal);border-radius:10px;padding:10px 12px;font-size:13px;line-height:20px;min-height:60px;white-space:pre-line;margin-top:12px}
+#estimate.invalid{color:var(--gold)}
+#closePlan,#closeCity{margin-left:auto}
+#resetPlan{padding:0 4px;background:none;color:var(--sub)}
+#cityQuery{width:100%;font:14px system-ui;text-align:left;padding:9px}
+#cityList{max-height:280px;overflow:auto}
+#cityList button{margin:4px 0;justify-content:space-between;width:100%;overflow:hidden}
+#cityList small{color:var(--sub);font-weight:400}
+#stagesRow{display:flex;gap:5px;margin-top:10px}
+#stagesRow span{flex:1;display:flex;align-items:center;gap:5px;font-size:11px;color:var(--sub);white-space:nowrap}
+#stagesRow i{height:5px;flex:1;background:#25495c;border-radius:2px;position:relative;overflow:hidden}
+#stagesRow i:before{content:"";position:absolute;inset:0 auto 0 0;width:var(--fill);background:currentColor}
+#stagesRow .current{color:var(--teal)}
+#stagesRow .pause{color:var(--gold)}
+#stagesRow .passed{color:#79dfae}
+#today:has(#hint[hidden]) .stats{padding:17px 18px;margin:16px 0}
+#today:has(#hint[hidden]) .meter{margin:12px 0 9px;padding-top:11px}
+@media(prefers-reduced-motion:no-preference){#stagesRow .passed b{animation:pop .32s ease-out}@keyframes pop{50%{transform:scale(1.18)}}}
+
+#settings .updateRow{margin:10px 0 0;padding-left:4px;color:var(--sub);font-size:12px}
+#checkUpdate{height:27px;color:var(--teal);background:transparent;padding:0 4px;font-size:13px}
+#settings .row:last-child{margin-top:8px}
+#updates .row{justify-content:flex-end}
+#settings{margin-top:9px}
+#settings h3{margin:8px 0 5px;font-size:13px}
+#settings section{padding:2px 14px;margin:0}
+#settings label{min-height:29px}
+#settings section p{margin:0 0 4px;font-size:12px;line-height:16px}
+#settings .weatherRow{height:34px}
+#settings .updateRow{margin:8px 0 0}
+#settings input[type=checkbox]{margin-block:2px}
+#openCity{min-width:0}
