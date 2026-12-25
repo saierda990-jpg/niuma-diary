@@ -50,7 +50,7 @@ if(location.protocol==='https:'){
    const ts=Date.now()/1000;
    const sky=saved.sky&&Math.abs(ts-saved.sky.current.time)<7200?saved.sky:null;
    render({...now,book:{days:s.days,weather:s.weather,auto:false},plan:s.plan,legacy:s.legacy,workdays:s.workdays,
-     timing:{from:0,to:0,delay:1},city:s.city,sky,version:'1.4.0',offset:-new Date().getTimezoneOffset()*60,
+     timing:{from:0,to:0,delay:1},city:s.city,sky,version:'1.4.2',offset:-new Date().getTimezoneOffset()*60,
      countdown,earliest,status,worked:row?netMinutes(row.start,row.end??now.minute,r):0,
      timestamp:ts,visible:!document.hidden,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches});
    if(!row)$('hint').textContent=s.workdays.includes(now.weekday)?'手机打卡后会自动保存':'今天休息，可手动记录加班';
@@ -163,7 +163,7 @@ if(location.protocol==='https:'){
    $('phoneConnect').hidden=false;
    const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
    if(ios && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches){
-    $('connectHelp').textContent='请在 Safari 中点「分享 → 添加到主屏幕」，然后从主屏幕打开牛马日记，输入 Mac 上的配对码。首次配对时请保持 Mac 在线。';
+    $('connectHelp').textContent='在 Safari 点「共享」→「添加到主屏幕」。如有「作为网页 App 打开」选项，请开启，再点「添加」。从主屏幕打开牛马日记，输入 Mac 上的配对码。首次配对时请保持 Mac 在线。';
     return
    }
    raw=localStorage.getItem(db);saved=raw?JSON.parse(raw):null;

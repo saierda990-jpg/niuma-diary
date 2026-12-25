@@ -553,14 +553,29 @@ function displayLAN(info){
  $('lanIntro').hidden=on;
  $('lanSetup').hidden=!on;
  $('lanSteps').hidden=!!info.paired;
+ const route=$('lanRoute'), ips=(info.ips||'').split(',').filter(Boolean);
+ route.replaceChildren(new Option('本机名 · Bonjour',''));
+ for(const ip of ips)route.add(new Option('IP 直连 · '+ip,ip));
+ if(info.inactive)route.add(new Option('已离线 · '+info.ip,info.ip));
+ route.value=info.ip||'';
+ route.disabled=!!info.busy||!!info.paired;
+ $('routeNote').textContent=info.ip?'请使用此 IP 对应的证书。更换网络后，IP 可能会变化。':ips.length?'扫码超时可试试 IP 直连。两台设备仍需能互相访问。':'请让两台设备接入能互相访问的局域网。';
+ route.onchange=()=>{
+  const value=route.value;
+  route.value=info.ip||'';
+  ask('切换连接方式？','请在 iPhone 上安装新地址对应的证书，然后重新扫码。',()=>send('lan',{key:'route:'+value}));
+ };
+ for(const id of ['lanCode','lanCopy','lanCert'])$(id).disabled=!!info.inactive;
+ $('lanQR').hidden=!!info.inactive;
  $('lanPaired').hidden=!info.paired;
  $('lanLast').textContent=info.last||'等待手机同步';
- $('lanPin').textContent=info.code;
- $('lanCode').textContent=info.code?'重新生成 · 5 分钟有效':'生成配对码';
+ const pin=$('lanPin'),code=info.code||'';
+ if(!pin.childElementCount)pin.replaceChildren(...Array.from({length:8},()=>document.createElement('span')));
+ if(pin.textContent!==code)Array.from(pin.children).forEach((slot,i)=>slot.textContent=code[i]||'');
+ $('lanCode').textContent=code?'重新生成':'生成配对码';
  $('lanSwitch').disabled=!!info.busy;
  $('lanSwitch').textContent=on?'关闭局域网同步':'开启局域网同步';
  $('lanSwitch').onclick=()=>send('lan',{key:on?'stop':'start'});
- $('lanPrint').textContent=info.fingerprint;
  $('lanAddress').textContent=info.origin;
  if(info.qr)$('lanQR').src=info.qr;
 }

@@ -81,13 +81,27 @@
 <div id="lanIntro">让 iPhone 独立记录打卡。两端在可互访的同一局域网时，打开手机端就会同步。首次连接需要在 iPhone 上安装并信任这台 Mac 生成的证书。</div>
 <div id="lanSetup" hidden>
 <div id="lanSteps">
-<p><b>1　安装本机证书</b>　<button id="lanCert">显示证书</button></p>
-<p>隔空投送选中的 .cer 到自己的 iPhone，核对指纹后安装。在「设置 → 通用 → 关于本机 → 证书信任设置」中信任它。</p>
-<details><summary>核对 SHA-256 指纹</summary><code id="lanPrint"></code></details>
-<p><b>2　扫码添加到主屏幕</b></p>
+<div class="row" id="routeRow"><b>连接方式</b><select id="lanRoute" aria-label="手机连接方式"></select></div>
+<p id="routeNote"></p>
+<ol class="lanGuide">
+<li>
+<div class="row"><b>安装本机证书</b><button id="lanCert">显示证书</button></div>
+<p>用隔空投送把选中的 .cer 文件发到自己的 iPhone，在「设置」中打开「已下载描述文件」，点「安装」。</p>
+</li>
+<li>
+<b>在 iPhone 上信任证书</b>
+<p>打开「设置 → 通用 → 关于本机 → 证书信任设置」，仅为刚从这台 Mac 安装的证书开启完全信任。</p>
+</li>
+<li>
+<b>用手机自带相机扫码，或在浏览器里输入网址</b>
 <div class="row qrLine"><img id="lanQR" alt="手机端网址"><div><span id="lanAddress"></span><button id="lanCopy">复制网址</button></div></div>
-<p><b>3　从主屏幕打开，输入配对码</b></p>
-<div class="row"><strong id="lanPin"></strong><button id="lanCode">生成配对码</button></div>
+<p>在 Safari 点「共享」→「添加到主屏幕」。如有「作为网页 App 打开」选项，请开启，再点「添加」。</p>
+</li>
+<li>
+<div class="row"><b>从主屏幕打开牛马日记，输入配对码</b><small>5 分钟有效</small></div>
+<div class="row pinLine"><output id="lanPin" aria-live="polite" aria-label="配对码"></output><button id="lanCode">生成配对码</button></div>
+</li>
+</ol>
 </div>
 <div id="lanPaired" hidden><p id="lanLast"></p><p>打开 iPhone 主屏幕的「牛马日记」即可同步。解除配对前，请先同步手机上未上传的记录。</p><button id="lanForget">解除配对</button></div>
 </div>

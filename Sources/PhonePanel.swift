@@ -6,9 +6,13 @@ extension RanchDiary {
     var syncFolder:URL {
         ledger.location.deletingLastPathComponent().appendingPathComponent("局域网同步",isDirectory:true)
     }
+    var selectedIP:String? {
+        guard let ip=UserDefaults.standard.string(forKey:"lanDirectIP"),LANIdentity.isLANAddress(ip) else{return nil}
+        return ip
+    }
     func startLAN() {
         guard server==nil,!preview,!startingLAN else{return}
-        guard let host=LANIdentity.localName() else {lanState="请先在系统设置中设置本地主机名";displayLAN();return}
+        guard let host=selectedIP ?? LANIdentity.localName() else {lanState="请先在系统设置中设置本地主机名";displayLAN();return}
         let dir=syncFolder
         startingLAN=true; lanState="正在准备本机证书…";displayLAN()
         Task {
@@ -30,6 +34,17 @@ extension RanchDiary {
     }
     func handleLAN(_ action:String) {
         if preview && action != "info" {return}
+        if action.hasPrefix("route:") {
+            guard !startingLAN,server?.paired == false,
+                  !FileManager.default.fileExists(atPath:syncFolder.appendingPathComponent("phone.digest").path) else{return}
+            let ip=String(action.dropFirst(6))
+            guard ip.isEmpty || LANIdentity.addresses().contains(ip) else {displayLAN();return}
+            if ip.isEmpty {UserDefaults.standard.removeObject(forKey:"lanDirectIP")}
+            else {UserDefaults.standard.set(ip,forKey:"lanDirectIP")}
+            server?.stop();server=nil
+            startLAN()
+            return
+        }
         switch action {
         case "start":startLAN()
         case "stop":
@@ -58,9 +73,12 @@ extension RanchDiary {
         let summary=svc?.lastSync.map { "最近同步 "+DateFormatter.localizedString(from:$0,dateStyle:.short,timeStyle:.short) }
         let address=svc?.origin ?? ""
         if cachedQR?.0 != address {cachedQR=(address,address.isEmpty ? "" : Self.pairQR(address))}
-        let info=["status":lanState,"origin":address,"code":svc?.code ?? "",
+        let ips=LANIdentity.addresses()
+        let unavailable=svc != nil && (selectedIP.map{!ips.contains($0)} ?? false)
+        let info=["status":unavailable ? "所选 IP 已离线，请先恢复原网络" : lanState,
+                  "ips":ips.joined(separator:","),"ip":selectedIP ?? "","inactive":unavailable ? "1":"","origin":address,"code":svc?.code ?? "",
                   "busy":startingLAN ? "1":"","paired":svc?.paired==true ? "1":"",
-                  "last":summary ?? "","fingerprint":svc?.tls.fingerprint ?? "",
+                  "last":summary ?? "",
                   "qr":cachedQR?.1 ?? ""]
         if let data=try? JSONEncoder().encode(info) {js("displayLAN("+String(decoding:data,as:UTF8.self)+")")}
     }

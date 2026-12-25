@@ -188,6 +188,26 @@ extension RanchDiary {
                 try await check("$('login').closest('section')===$('weather').closest('section') && $('login').closest('section').previousElementSibling.textContent==='系统设置'")
                 try await check("$('openLAN').click();$('lanDialog').open && !$('lanIntro').hidden && $('lanSetup').hidden")
                 try await capture("lan")
+                try await check("displayLAN({status:'已开启',origin:'https://192.168.1.8:38437',ips:'192.168.1.8',ip:'192.168.1.8',code:''});$('lanRoute').value==='192.168.1.8' && $('lanRoute').options.length===2 && !$('lanCode').disabled")
+                let demoQR=Self.pairQR("https://niuma-diary.local:38437")
+                try await check("""
+                window.demoLAN={status:'已开启',origin:'https://niuma-diary.local:38437',ips:'192.168.1.8',code:'',qr:'\(demoQR)'};
+                displayLAN(window.demoLAN);
+                window.pinBounds=()=>['lanPin','lanCode','lanSwitch'].map(id=>JSON.stringify($(id).getBoundingClientRect())).join();
+                window.beforePin=pinBounds();
+                document.querySelectorAll('.lanGuide li').length===4 && !$('lanPrint') &&
+                $('lanPin').childElementCount===8 && !$('lanPin').textContent &&
+                $('lanDialog').scrollWidth<=$('lanDialog').clientWidth &&
+                $('lanSwitch').getBoundingClientRect().top-$('lanCode').getBoundingClientRect().bottom>=28
+                """)
+                try await capture("lanSetup")
+                try await check("displayLAN({...demoLAN,code:'12345678'});$('lanPin').textContent==='12345678' && pinBounds()===beforePin")
+                try await capture("lanCode")
+                try await check("displayLAN(demoLAN);!$('lanPin').textContent && pinBounds()===beforePin")
+                try await check("displayLAN({...demoLAN,paired:'1'});$('lanSteps').hidden && !$('lanPaired').hidden")
+                print("PASS phone setup guide, empty and filled PIN layout, expiration and pairing")
+                try await check("displayLAN({status:'已离线',origin:'https://192.168.1.8:38437',ip:'192.168.1.8',inactive:'1',code:''});$('lanQR').hidden && $('lanCode').disabled")
+                try await check("displayLAN({status:'未开启',origin:'',code:''});$('lanSetup').hidden")
                 try await check("$('closeLAN').click();!$('lanDialog').open")
                 try await check("$('editWeek').click();$('weekDialog').open && draftDays.length===5 && $('weekSummary').textContent.includes('双休')")
                 try await capture("week")
