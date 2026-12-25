@@ -1,12 +1,19 @@
 import Foundation
 
 struct Schedule: Codable, Equatable {
-    var rollover=360, unlockFrom=570, unlockTo=645, remind=600
+    var rollover=360
+    // Read legacy timing fields only for migration.
+    var unlockFrom:Int?, unlockTo:Int?, remind:Int?
     var lunch=true, lunchFrom=720, lunchTo=810
     var automatic=false, typical=540, minimum=1110, hours=480
     // nil keeps the pre-1.3.1 minimum departure rule on historical shifts.
     var flexible: Bool?
     static let standard = Schedule(automatic:true,flexible:true)
+    var arrival:Int {
+        if automatic {return typical}
+        let base=minimum-hours
+        return max(rollover,base-(lunch && base<lunchTo ? lunchTo-lunchFrom:0))
+    }
     var goal: Int { automatic ? net(typical, minimum) : hours }
     func net(_ start:Int, _ stop:Int) -> Int {
         let pause = lunch ? max(0,min(stop,lunchTo)-max(start,lunchFrom)) : 0
@@ -22,13 +29,11 @@ struct Schedule: Codable, Equatable {
     }
     var valid: Bool {
         guard (0..<720).contains(rollover),
-              [unlockFrom,unlockTo,remind,typical,minimum,lunchFrom,lunchTo].allSatisfy({(0..<1440).contains($0)}),
-              rollover<=unlockFrom, unlockFrom<=unlockTo, unlockTo<minimum,
-              rollover<=remind,remind<minimum,
+              [typical,minimum,lunchFrom,lunchTo].allSatisfy({(0..<1440).contains($0)}),
               rollover<=typical,typical<minimum, (1..<1440).contains(hours),
               !lunch || (rollover<=lunchFrom && lunchFrom<lunchTo && lunchTo<minimum)
         else {return false}
-        return goal>0 && departure(unlockTo)<1440+rollover
+        return goal>0 && departure(arrival)<1440+rollover
     }
 }
 
@@ -90,6 +95,41 @@ struct Moment {
         String(format:"%02d:%02d", t / 60 % 24, t % 60)
     }
 }
+struct PersonalTiming: Codable, Equatable {
+    var follow: Bool
+    var from, to, delay: Int
+    var reminder: Int { to + delay }
+
+    static func standard(_ r: Schedule) -> Self {
+        let start=r.arrival
+        return Self(follow:true,from:max(r.rollover,start-30),to:min(r.minimum-1,start+30),delay:1)
+    }
+
+    // The release before personal settings stored these values in the schedule.
+    static func previous(_ r: Schedule) -> Self {
+        var result=standard(r)
+        if let a=r.unlockFrom,let b=r.unlockTo,(a != 570 || b != 645) {
+            result.follow=false
+            result.from=a
+            result.to=b
+        }
+        if let time=r.remind,time != 600,time>result.to { result.delay=time-result.to }
+        return result
+    }
+
+    func resolved(_ r: Schedule) -> Self {
+        var t=self
+        if follow || from<r.rollover || from>to || to>=r.minimum {t=Self.standard(r)}
+        t.delay=min(max(delay,1),r.minimum-t.to)
+        return t
+    }
+}
+
+enum MissingPunch: Equatable {
+    case arrival
+    case departure(String)
+}
+
 struct Book: Codable {
     var days: [String: Shift] = [:]
     var auto = true
@@ -100,10 +140,34 @@ struct Book: Codable {
     var rules: Schedule {schedule ?? .standard}
     mutating func apply(_ plan:Schedule, today:String) {
         // A nil snapshot on legacy records always means the original rules.
+        personal=timing.resolved(plan)
         schedule=plan
         if let current=days[today],current.end==nil { days[today]?.schedule=plan }
         snooze=nil
     }
+    var personal: PersonalTiming?
+    var departureShown: String?
+    var timing: PersonalTiming { (personal ?? .previous(rules)).resolved(rules) }
+
+    func missingPunch(at m: Moment, date: Date) -> MissingPunch? {
+        guard morning, skipped != m.key, !weekdaysOnly || (2...6).contains(m.weekday),
+              m.minute>=timing.from, m.minute<=rules.minimum else {return nil}
+        // A checkout after midnight still belongs to the day the shift began.
+        // On Monday include Friday and any intervening weekend shift.
+        let lookback=weekdaysOnly && m.weekday==2 ? 3:1
+        for n in 1...lookback {
+            guard let prior=Calendar.current.date(byAdding:.day,value:-n,to:date) else {continue}
+            let key=Moment(prior,rollover:rules.rollover).key
+            if let shift=days[key],shift.end==nil {
+                if departureShown != key {return .departure(key)}
+                break
+            }
+        }
+        if days[m.key]==nil && m.minute>=timing.reminder && morningShown != m.key &&
+            (snooze ?? .distantPast)<=date {return .arrival}
+        return nil
+    }
+
     var weather: Bool?
     var morning = false
     var evening = true
@@ -112,7 +176,8 @@ struct Book: Codable {
     var eveningShown: String?
     var snooze: Date?
     mutating func unlock(_ m: Moment) -> Bool {
-        guard auto, (rules.unlockFrom...rules.unlockTo).contains(m.minute), skipped != m.key,
+        let window=timing
+        guard auto, (window.from...window.to).contains(m.minute), skipped != m.key,
               !weekdaysOnly || (2...6).contains(m.weekday) else { return false }
         return arrive(m, automatic: true)
     }

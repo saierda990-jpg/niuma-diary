@@ -3,6 +3,8 @@ import WebKit
 extension RanchDiary {
     func runPreview() {
         guard let dir=previewFolder else { return }
+        let example=Schedule(automatic:true,typical:600,minimum:1170,flexible:true)
+        change { $0.schedule=example;$0.weekdaysOnly=true;$0.morning=true;return true }
         let center=DistributedNotificationCenter.default()
         center.postNotificationName(unlockName,object:nil,userInfo:nil,deliverImmediately:true)
         Task { @MainActor in
@@ -32,7 +34,7 @@ extension RanchDiary {
                     let result=try await web.evaluateJavaScript("[ready,document.body.scrollHeight,innerHeight,document.body.scrollWidth].join(',')")
                     print(page,result ?? "?")
                     if page=="settings" || page=="plan" {
-                        guard try await web.evaluateJavaScript("document.body.scrollHeight<=innerHeight && !$('night') && !document.querySelector('[data-dog]')") as? Bool == true else {exit(15)}
+                        guard try await web.evaluateJavaScript("innerHeight>0 && document.body.scrollWidth<=innerWidth && !$('night') && !document.querySelector('[data-dog]')") as? Bool == true else {exit(15)}
                     }
                     let image=try await web.takeSnapshot(configuration:nil)
                     let bytes=NSBitmapImageRep(data:image.tiffRepresentation!)!.representation(using:.png,properties:[:])!
@@ -41,7 +43,10 @@ extension RanchDiary {
                 // Exercise real calendar clicks and WebKit-to-ledger saves on the isolated book.
                 func check(_ script:String) async throws {
                     let passed=try await web.evaluateJavaScript(script)
-                    guard passed as? Bool == true else { print("FAIL",script);exit(12) }
+                    guard passed as? Bool == true else {
+                        let dimensions=try await web.evaluateJavaScript("[innerHeight,document.body.scrollHeight,window.scrollY].join(',')")
+                        print("FAIL",script,dimensions ?? "?");exit(12)
+                    }
                 }
                 func capture(_ name:String) async throws {
                     try await Task.sleep(for:.milliseconds(160))
@@ -70,7 +75,7 @@ extension RanchDiary {
                 try await Task.sleep(for:.milliseconds(220))
                 try await check("$('notice').hidden=true;!!dayButton(16).querySelector('i.met') && $('summary').textContent.includes('8h 30m')")
                 let reopened=try Ledger(dir.appendingPathComponent("records.json"))
-                guard reopened.book.days["2026-12-16"] == Shift(start:570,end:1170,automatic:false,schedule:.standard) else {exit(13)}
+                guard reopened.book.days["2026-12-16"] == Shift(start:570,end:1170,automatic:false,schedule:example) else {exit(13)}
                 try await capture("calendar")
                 try await check("month='2026-08';calendar();document.body.scrollHeight<=innerHeight && document.querySelector('.legend').getBoundingClientRect().bottom<=innerHeight && !$('copy') && !document.querySelector('.editTip')")
                 try await check("!$('summaryAverage').textContent.includes('NaN') && $('summaryAverage').textContent==='—' && !$('chartEmpty').hidden")
@@ -100,6 +105,33 @@ extension RanchDiary {
                 print("PASS monthly summary, missing days, overnight edit, following day, average, removal and month boundary")
                 try await check("month=state.key.slice(0,7);calendar();true")
                 print("PASS calendar colors, manual backfill, edits, six weeks and persistence")
+                try await check("select('settings');true")
+                try await Task.sleep(for:.milliseconds(200))
+                previewHeightLimit=530
+                fitPanel()
+                try await Task.sleep(for:.milliseconds(170))
+                try await check("window.scrollTo(0,document.body.scrollHeight);innerHeight===530 && document.body.scrollHeight>innerHeight")
+                try await Task.sleep(for:.milliseconds(180))
+                try await check("window.scrollY>0 && $('quit').getBoundingClientRect().bottom<=innerHeight && document.querySelector('header').getBoundingClientRect().top>=0")
+                try await capture("small")
+                previewHeightLimit=nil
+                try await check("window.scrollTo(0,0);true")
+                fitPanel()
+                try await Task.sleep(for:.milliseconds(180))
+                print("PASS compact display scroll, sticky tabs and adaptive height")
+                try await check("select('settings');!$('planForm').contains($('unlockFrom')) && !$('planForm').contains($('remind')) && $('autoHint').textContent.includes('09:30–10:30') && $('remindHint').textContent.includes('10:31')")
+                try await check("$('editWindow').click();$('followTime').checked && $('unlockTo').disabled && $('remind').value==='10:31'")
+                try await capture("personal")
+                try await check("$('followTime').click();$('unlockFrom').value='09:10';$('unlockTo').value='10:45';$('remind').value='10:30';readTiming();$('saveTiming').disabled")
+                try await check("$('remind').value='10:50';$('personalForm').requestSubmit();true")
+                try await Task.sleep(for:.milliseconds(220))
+                try await check("!$('personalDialog').open && state.timing.delay===5 && $('autoHint').textContent.includes('09:10–10:45') && state.plan.typical===600")
+                try await check("$('editReminder').click();$('resetTiming').click();$('personalForm').requestSubmit();true")
+                try await Task.sleep(for:.milliseconds(220))
+                try await check("state.timing.follow && state.timing.to===630 && state.timing.delay===1")
+                try await check("openMissingCheckout('2026-12-24');$('editor').open && $('a').value==='09:37' && !$('z').value && document.activeElement===$('z')")
+                try await check("$('cancel').click();select('settings');true")
+                print("PASS personal timing, overlap guard, reset and direct checkout repair")
                 try await check("select('settings');$('openCity').click();$('cityDialog').open")
                 try await capture("cities")
                 try await check("$('cityList').children[1].click();true")
@@ -110,7 +142,7 @@ extension RanchDiary {
                 try await capture("automatic")
                 try await check("$('planForm').requestSubmit();true")
                 try await Task.sleep(for:.milliseconds(220))
-                try await check("state.plan.automatic && state.earliest===1057 && !$('planDialog').open && !!dayButton(16).querySelector('i.met')")
+                try await check("state.plan.automatic && state.timing.from===510 && state.timing.to===570 && state.earliest===1057 && !$('planDialog').open && !!dayButton(16).querySelector('i.met')")
                 guard ledger.book.rules.goal==420 else {exit(14)}
                 try await check("$('openPlan').click();$('flexible').click();estimate().flexible===false && $('estimate').textContent.includes('17:00')")
                 try await capture("fixed")

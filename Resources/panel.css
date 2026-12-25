@@ -72,7 +72,7 @@ i.pending{background:var(--gold)}
 #validation:empty,#detail:empty{display:none}
 #timeHelp{font-size:12px;margin:6px 0;white-space:pre-line}
 #editor .row button{padding:0 11px}
-dialog{background:#102e40;color:var(--ink);border-radius:16px;border:1px solid #2a5a70;width:344px;padding:21px}
+dialog{max-height:calc(100vh - 28px);overflow-y:auto;background:#102e40;color:var(--ink);border-radius:16px;border:1px solid #2a5a70;width:344px;padding:21px}
 dialog::backdrop{background:#001120b8;backdrop-filter:blur(5px)}
 dialog h2{font-size:18px;margin:0 0 9px}
 dialog label{height:54px}
@@ -99,14 +99,14 @@ dialog .primary{height:34px;width:auto;font-size:14px;min-width:76px}
 #openPlan strong{font-size:15px;letter-spacing:0}
 #settings #planSub{display:block;margin:5px 0 0;font-size:12px;font-weight:400}
 #openCity b,#openPlan b{font-size:13px;color:var(--teal);margin-left:6px}
-#planDialog,#cityDialog{width:404px;padding:20px;max-height:548px;overflow-y:auto}
-#planDialog input:not([type=checkbox]),#cityQuery{font:600 15px ui-monospace,monospace;user-select:text;-webkit-user-select:text;width:76px;text-align:center;border-radius:8px}
-#planDialog input:focus,#cityQuery:focus{outline:2px solid var(--teal)}
-#planDialog input[type=checkbox]{margin-left:9px;padding:3px;border:none;background:#37586b;width:34px;border-radius:12px}
-#planDialog input:checked{background:var(--teal)}
-#planDialog label{height:32px}
+:is(#planDialog,#personalDialog),#cityDialog{width:404px;padding:20px;max-height:min(548px,calc(100vh - 28px));overflow-y:auto}
+:is(#planDialog,#personalDialog) input:not([type=checkbox]),#cityQuery{font:600 15px ui-monospace,monospace;user-select:text;-webkit-user-select:text;width:76px;text-align:center;border-radius:8px}
+:is(#planDialog,#personalDialog) input:focus,#cityQuery:focus{outline:2px solid var(--teal)}
+:is(#planDialog,#personalDialog) input[type=checkbox]{margin-left:9px;padding:3px;border:none;background:#37586b;width:34px;border-radius:12px}
+:is(#planDialog,#personalDialog) input:checked{background:var(--teal)}
+:is(#planDialog,#personalDialog) label{height:32px}
 #flexHelp{color:var(--sub);margin:7px 0 0;font-size:12px}
-#planDialog .planRow{min-height:46px;white-space:nowrap}
+:is(#planDialog,#personalDialog) .planRow{min-height:46px;white-space:nowrap}
 .planRow{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
 .planRow>:first-child{margin-right:auto}
 .planRow span:not(:first-child){color:var(--sub);font-size:13px}
@@ -133,20 +133,33 @@ dialog .primary{height:34px;width:auto;font-size:14px;min-width:76px}
 #checkUpdate{height:27px;color:var(--teal);background:transparent;padding:0 4px;font-size:13px}
 #settings .row:last-child{margin-top:8px}
 #updates .row{justify-content:flex-end}
-#settings{margin-top:9px}
-#settings h3{margin:8px 0 5px;font-size:13px}
-#settings section{padding:2px 14px;margin:0}
-#settings label{min-height:29px}
-#settings section p{margin:0 0 4px;font-size:12px;line-height:16px}
-#settings .weatherRow{height:34px}
-#settings .updateRow{margin:8px 0 0}
-#settings input[type=checkbox]{margin-block:2px}
+#settings{margin-top:16px}
+#settings h3{margin:17px 0 8px;font-size:14px}
+#settings section{padding:4px 16px;margin:0}
+#settings label{min-height:43px}
+#settings section p{margin:0 0 9px;font-size:12px;line-height:18px}
+#settings .weatherRow{height:44px}
+#settings .updateRow{margin:15px 0 0}
+#settings .dataActions{margin-top:12px}
+#settings input[type=checkbox]{margin:0}
+#settings .withDetail{border-bottom:1px solid var(--line);padding:4px 0 10px}
+#settings .withDetail label{min-height:34px}
+.detailLink{width:100%;justify-content:space-between;gap:10px;background:none;padding:0;height:auto;min-height:23px;text-align:left;white-space:normal;font-weight:400;color:var(--sub);font-size:12px;line-height:18px}
+.detailLink b{color:var(--teal);white-space:nowrap}
+#personalHint{margin:14px 0;white-space:pre-line;line-height:21px}
+#personalHint.invalid{color:var(--gold)}
+#personalDialog .planRow{min-height:50px}
+#personalDialog input:disabled{opacity:.7}
+#personalDialog #closeTiming{margin-left:auto}
+#resetTiming{background:transparent;padding:0;color:var(--sub)}
+header{position:sticky;top:0;background:var(--bg);z-index:2;box-shadow:0 6px 0 var(--bg)}
+body:has(dialog[open]){overflow:hidden}
 #openCity{min-width:0}
 
 #summary{width:100%;height:67px;font-weight:500;gap:0;justify-content:space-between}
 #summary>span{flex:1}
 #summary .moreStats{flex:0 0 58px;color:var(--teal);font-size:13px;border-left:1px solid var(--line);padding-left:9px;line-height:28px}
-#statsDialog{width:404px;padding:18px 20px;max-height:548px;color:var(--sub)}
+#statsDialog{width:404px;padding:18px 20px;max-height:min(548px,calc(100vh - 28px));color:var(--sub)}
 #statsDialog h2{margin:0;color:var(--ink)}
 #statsDialog .row{margin:0}
 #closeStats{border-radius:50%;width:26px;height:26px;font:20px/1 system-ui;color:var(--sub)}

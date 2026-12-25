@@ -7,7 +7,7 @@ func moment(_ s: String) -> Moment {
 }
 func at(_ s: String) -> Moment { moment("2026-12-24 " + s) }
 let first = at("09:30:00"), last = at("10:45:59")
-for (t, expected) in [("09:29:59",false),("09:30:00",true),("10:00:00",true),("10:45:59",true),("10:46:00",false),("22:05:00",false)] {
+for (t, expected) in [("08:29:59",false),("08:30:00",true),("09:00:00",true),("09:30:59",true),("09:31:00",false),("22:05:00",false)] {
     var b = Book()
     precondition(b.unlock(at(t)) == expected)
     print(t,expected)
@@ -23,7 +23,7 @@ precondition(at("05:59:59").key == "2026-12-23" && at("06:00:00").key == first.k
 let s = Shift(start:570)
 precondition(s.earliest == 1140 && s.worked(at:810) == 150 && s.worked(at:1140) == 480)
 precondition(Shift(start:500).earliest == 1110 && Shift(start:645).earliest == 1215)
-let sat = moment("2026-12-26 09:45:00")
+let sat = moment("2026-12-26 09:15:00")
 b.weekdaysOnly = true
 precondition(!b.unlock(sat))
 b.weekdaysOnly = false
@@ -168,3 +168,48 @@ try Data("invalid".utf8).write(to:incoming)
 precondition((try? RecordImport(files:[incoming],book:target.book,now:first))==nil)
 precondition((try? RecordImport(files:[a],book:target.book,now:first))==nil)
 print("PASS JSON and TXT import, invalid dates, duplicates, backup, settings and overnight split")
+
+func missing(_ book:Book,_ value:String)->MissingPunch? {
+    let f=DateFormatter()
+    f.locale=Locale(identifier:"en_US_POSIX")
+    f.dateFormat="yyyy-MM-dd HH:mm:ss"
+    let date=f.date(from:value)!
+    return book.missingPunch(at:Moment(date,rollover:book.rules.rollover),date:date)
+}
+var habits=Book()
+habits.morning=true
+let oldDefault=Schedule(unlockFrom:570,unlockTo:645,remind:600,automatic:true,typical:600,minimum:1170,flexible:true)
+habits.schedule=oldDefault
+precondition(habits.timing==PersonalTiming(follow:true,from:570,to:630,delay:1))
+precondition(missing(habits,"2026-12-24 10:30:59")==nil)
+precondition(missing(habits,"2026-12-24 10:31:00") == .arrival)
+habits.morningShown="2026-12-24"
+precondition(missing(habits,"2026-12-24 10:32:00")==nil)
+habits.morningShown=nil
+precondition(habits.unlock(at("10:30:59")))
+precondition(missing(habits,"2026-12-24 10:31:00")==nil)
+precondition(missing(habits,"2026-12-25 01:00:00")==nil)
+precondition(missing(habits,"2026-12-25 09:29:59")==nil)
+precondition(missing(habits,"2026-12-25 09:30:00") == .departure("2026-12-24"))
+precondition(habits.unlock(moment("2026-12-25 10:10:00")))
+precondition(missing(habits,"2026-12-25 10:31:00") == .departure("2026-12-24"))
+habits.departureShown="2026-12-24"
+precondition(missing(habits,"2026-12-25 10:32:00")==nil)
+habits.weekdaysOnly=true
+precondition(missing(habits,"2026-12-26 10:31:00")==nil)
+precondition(missing(habits,"2026-12-28 09:30:00") == .departure("2026-12-25"))
+habits.morning=false
+precondition(missing(habits,"2026-12-28 09:30:00")==nil)
+habits.morning=true
+precondition(habits.finish(moment("2026-12-26 01:00:00")))
+precondition(missing(habits,"2026-12-28 09:30:00")==nil)
+habits.apply(.standard,today:"2026-12-28")
+precondition(habits.timing.from==510 && habits.timing.to==570)
+habits.personal=PersonalTiming(follow:false,from:540,to:645,delay:5)
+habits.apply(oldDefault,today:"2026-12-28")
+precondition(habits.timing.from==540 && habits.timing.to==645)
+precondition(missing(habits,"2026-12-28 10:49:59")==nil)
+precondition(missing(habits,"2026-12-28 10:50:00") == .arrival)
+let reread=try JSONDecoder().decode(Book.self,from:JSONEncoder().encode(habits))
+precondition(reread.timing==habits.timing && reread.departureShown==habits.departureShown)
+print("PASS automatic and personal ranges, missed arrival, missed checkout, overnight, weekend and persistence")

@@ -21,6 +21,7 @@ function note(text){
  noticeTimer=setTimeout(()=>$('notice').hidden=true,2600);
 }
 function select(tab){
+ if(tab!==page)window.scrollTo(0,0);
  page=tab;$('notice').hidden=true;
  for(const button of document.querySelectorAll('[data-tab]')){
    const selected=button.dataset.tab===tab;
@@ -58,8 +59,8 @@ function render(s){
  $('hint').textContent=!shift?(book.skipped===key?'今天已暂停自动打卡':!book.auto?'解锁打卡已关闭，可在设置中开启':book.weekdaysOnly?'已开启工作日解锁打卡':'已开启每日解锁打卡'):done?'今天辛苦了，明天见':'';
  $('hint').hidden=!!shift&&!done;
  for(const id of flags)$(id).checked=id==='login'?s.login:id==='weather'?book.weather!==false:book[id];
- $('weekdaysOnly').disabled=!book.auto;
- $('loginHint').textContent=s.approval?'请在系统设置的「登录项与扩展」中允许启动。':s.login?'':'自动打卡需要牛马日记在后台运行。';
+ $('weekdaysOnly').disabled=!book.auto&&!book.morning;
+ $('loginHint').textContent=s.approval?'请在系统设置的「登录项与扩展」中允许启动。':s.login?'':'自动打卡和提醒需要应用在后台运行。';
  if(page==='month') calendar();
  scene();
 }
@@ -95,12 +96,15 @@ function renderPlan(r){
  $('version').textContent='牛马日记  v'+state.version;
  $('planHeadline').textContent=time(planStart(r))+'–'+time(r.minimum)+'  ·  '+(r.flexible===false?'固定上下班':'弹性上下班');
  $('planSub').textContent='每日 '+workLength(goalOf(r))+'  ·  '+(r.lunch?'午休 '+time(r.lunchFrom)+'–'+time(r.lunchTo):'不扣午休');
- $('morningLabel').textContent='工作日 '+time(r.remind)+' 未打卡提醒';
- $('autoHint').textContent=time(r.unlockFrom)+'–'+time(r.unlockTo)+' 首次解锁时记录，保留已有打卡。';
+ const t=state.timing;
+ const half=t.follow&&t.from===planStart(r)-30&&t.to===planStart(r)+30;
+ $('autoHint').textContent=(half?'上班前后半小时（'+time(t.from)+'–'+time(t.to)+'）':time(t.from)+'–'+time(t.to)+' ' )+'首次解锁时打卡';
+ const next=state.book.weekdaysOnly?'下一工作日':'次日';
+ $('remindHint').textContent=time(t.to+t.delay)+' 未打上班卡时提醒，漏打下班卡'+next+'提醒';
  $('stages').disabled=!r.lunch;
  $('cityName').textContent=state.city.name+'天气';
 }
-const fields=['typical','minimum','unlockFrom','unlockTo','remind','lunchFrom','lunchTo'];
+const fields=['typical','minimum','lunchFrom','lunchTo'];
 // Recover the equivalent start for a v1.3.0 plan entered as net hours.
 function planStart(r){
  if(r.automatic)return r.typical;
@@ -130,12 +134,10 @@ function estimate(){
   r[key]=n;
  }
  if(r.typical>=r.minimum)return scheduleError('下班时间须晚于上班时间。');
- if(r.unlockFrom>r.unlockTo||r.unlockTo>=r.minimum)return scheduleError('请检查自动打卡时间段，结束时间须早于下班时间。');
- if(r.remind>=r.minimum)return scheduleError('缺卡提醒须早于下班时间。');
  if(r.lunch&&(r.lunchFrom<r.typical||r.lunchFrom>=r.lunchTo||r.lunchTo>=r.minimum))return scheduleError('请把午休安排在上下班时间内，结束时间须晚于开始时间。');
- r.rollover=min(r.rollover,r.typical,r.unlockFrom,r.remind);
+ r.rollover=min(360,max(0,r.typical-30));
  r.hours=goalOf(r);
- if(r.hours<=0||earliestEnd(r.unlockTo,r)>=1440+r.rollover)return scheduleError('请缩短工作时段或提前自动打卡结束时间。');
+ if(r.hours<=0||earliestEnd(r.typical,r)>=1440+r.rollover)return scheduleError('请检查上下班时间和午休时段。');
  const actual=state.book.days[state.key];
  const start=actual&&actual.end==null?actual.start:r.typical;
  const end=earliestEnd(start,r);
@@ -155,6 +157,72 @@ $('resetPlan').onclick=()=>loadPlan(state.legacy);
 $('closePlan').onclick=()=>$('planDialog').close();
 $('planForm').onsubmit=e=>{e.preventDefault();const value=estimate();if(value)send('schedule',{value})};
 function scheduleSaved(){$('planDialog').close();note('作息已保存，已完成的记录保持不变')}
+const personalFields=['unlockFrom','unlockTo','remind'];
+function defaultRange(){
+ const r=state.plan,base=planStart(r);
+ return [max(r.rollover,base-30),min(r.minimum-1,base+30)];
+}
+function setWindow(from,to,delay){
+ $('unlockFrom').value=time(from);
+ $('unlockTo').value=time(to);
+ $('remind').value=time(min(state.plan.minimum,to+delay));
+}
+function personalError(text){
+ $('personalHint').textContent=text;
+ $('personalHint').className='invalid';
+ $('saveTiming').disabled=true;
+}
+function readTiming(){
+ const [from,to,remind]=personalFields.map(k=>readClock($(k)));
+ const follow=$('followTime').checked;
+ $('unlockFrom').disabled=$('unlockTo').disabled=follow;
+ if(![from,to,remind].every(Number.isFinite))return personalError('请填写完整的时间，例如 09:30。');
+ if(from<state.plan.rollover||from>to||to>=state.plan.minimum)
+  return personalError('请选择 '+time(state.plan.rollover)+' 至 '+time(state.plan.minimum-1)+' 之间的有效时段。');
+ if(remind<=to||remind>state.plan.minimum)
+  return personalError('提醒时间须晚于自动打卡结束时间，且不晚于下班时间。');
+ $('personalHint').className='';
+ const next=state.book.weekdaysOnly?'下一工作日':'次日';
+ $('personalHint').textContent='上班时间为 '+time(planStart(state.plan))+'，时段内首次解锁时打卡。\n'+time(remind)+' 还没打上班卡时提醒。漏打下班卡，'+next+'提醒。';
+ $('saveTiming').disabled=false;
+ return {follow,from,to,delay:remind-to};
+}
+function defaultTiming(){
+ $('followTime').checked=true;
+ setWindow(...defaultRange(),1);
+ readTiming()
+}
+function openTiming(){
+ const t=state.timing;
+ $('followTime').checked=t.follow;
+ setWindow(t.from,t.to,t.delay);
+ readTiming();
+ $('personalDialog').showModal();
+}
+$('editWindow').onclick=openTiming;
+$('editReminder').onclick=()=>{openTiming();$('remind').focus()};
+$('resetTiming').onclick=defaultTiming;
+$('closeTiming').onclick=()=>$('personalDialog').close();
+$('followTime').onchange=()=>{
+ if($('followTime').checked)defaultTiming();
+ else {readTiming();$('unlockFrom').focus()}
+};
+for(const key of personalFields){
+ const f=$(key);f.type='text';f.inputMode='numeric';f.maxLength=5;f.autocomplete='off';
+ f.onfocus=()=>f.select();
+ f.oninput=()=>{
+  const end=readClock(f);
+  if(key==='unlockTo'&&Number.isFinite(end)&&f.value.length>=4)$('remind').value=time(min(state.plan.minimum,end+1));
+  readTiming()
+ };
+ f.onblur=()=>{const n=readClock(f);if(Number.isFinite(n))f.value=time(n);readTiming()};
+}
+$('personalForm').onsubmit=e=>{e.preventDefault();const value=readTiming();if(value)send('personal',{value})};
+function personalSaved(){$('personalDialog').close();note('个人打卡设置已保存')}
+function openMissingCheckout(day){
+ resetPanel();select('month');month=day.slice(0,7);calendar();
+ if(state.book.days[day]?.end==null)edit(day,true)
+}
 const popular=[['深圳',22.54,114.06],['广州',23.13,113.26],['上海',31.23,121.47],['北京',39.90,116.41],['杭州',30.27,120.16],['成都',30.57,104.07],['武汉',30.59,114.30]].map(([name,latitude,longitude])=>({name,latitude,longitude,timezone:'Asia/Shanghai'}));
 function showCities(list,defaultList=false){
  $('cityList').replaceChildren();
@@ -395,3 +463,8 @@ function resetPanel(){
 }
 select('today');
 send('ready');
+// Measure the actual page instead of the viewport, so shorter tabs shrink again.
+new ResizeObserver(()=>{
+ const height=Math.ceil(document.body.getBoundingClientRect().height)+6;
+ send('fitPanel',{height});
+}).observe(document.body);

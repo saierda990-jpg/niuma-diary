@@ -4,6 +4,7 @@ import ServiceManagement
 
 struct PanelState: Encodable {
     let version:String
+    let timing:PersonalTiming
     let plan:Schedule, legacy:Schedule, city:City, offset:Int
     let timestamp: Double, sky: CityWeather?
     let key: String, minute: Int, weekday: Int, countdown: String?
@@ -32,6 +33,7 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
     let preview = CommandLine.arguments.contains("--preview")
     var sampleDate: Date?
     var previewWindow: NSWindow?
+    var previewHeightLimit: CGFloat?
     var previewFolder: URL?
     var current: Moment { Moment(sampleDate ?? Date(),rollover:ledger?.book.rules.rollover ?? 360) }
     var isVisible: Bool { preview || panel.isShown }
@@ -98,6 +100,17 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
             NSWorkspace.shared.notificationCenter.addObserver(self,selector:#selector(tick),name:NSWorkspace.didWakeNotification,object:nil)
         }
     }
+    private var measuredHeight: CGFloat=582
+    func fitPanel() {
+        let screen=item?.button?.window?.screen ?? web.window?.screen ?? NSScreen.main
+        let limit=previewHeightLimit ?? max(260,(screen?.visibleFrame.height ?? 900)-36)
+        let size=NSSize(width:460,height:min(measuredHeight,limit))
+        if preview {
+            if web.frame.size != size {previewWindow?.setContentSize(size)}
+        } else if panel.contentSize != size {
+            panel.contentSize=size
+        }
+    }
     func loadPanel() {
         ready=false
         let url=Bundle.main.url(forResource:"index",withExtension:"html")!
@@ -122,11 +135,12 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
         guard let button=item?.button else {return}
         NSApp.activate(ignoringOtherApps:true)
         if ready { js("resetPanel()") }
+        fitPanel()
         panel.show(relativeTo:button.bounds,of:button,preferredEdge:.minY)
         panel.contentViewController?.view.window?.makeKey()
         refresh()
     }
-    func popoverDidShow(_ notification:Notification) { refresh() }
+    func popoverDidShow(_ notification:Notification) { fitPanel();refresh() }
     func popoverDidClose(_ notification:Notification) { if !panel.isShown { pendingImport=nil };refresh() }
     func js(_ script:String) {
         web.evaluateJavaScript(script){ _,error in
@@ -147,7 +161,7 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
         syncSky()
         let city=b.city ?? .shenzhen, date=sampleDate ?? Date()
         let offset=TimeZone(identifier:city.timezone)?.secondsFromGMT(for:date) ?? 28800
-        let state=PanelState(version:Releases.current,plan:b.rules,legacy:Schedule(),city:city,offset:offset,timestamp:(sampleDate ?? Date()).timeIntervalSince1970,sky:b.weather == false ? nil : weather,key:m.key,minute:m.minute,weekday:m.weekday,countdown:countdown,book:b,worked:s?.worked(at:m.minute) ?? 0,earliest:s?.earliest,status:status,login:login == .enabled,approval:login == .requiresApproval,visible:isVisible,reduce:NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        let state=PanelState(version:Releases.current,timing:b.timing,plan:b.rules,legacy:Schedule(),city:city,offset:offset,timestamp:(sampleDate ?? Date()).timeIntervalSince1970,sky:b.weather == false ? nil : weather,key:m.key,minute:m.minute,weekday:m.weekday,countdown:countdown,book:b,worked:s?.worked(at:m.minute) ?? 0,earliest:s?.earliest,status:status,login:login == .enabled,approval:login == .requiresApproval,visible:isVisible,reduce:NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         if let data=try? JSONEncoder().encode(state) {
             js("render("+String(decoding:data,as:UTF8.self)+")")
         }
@@ -200,11 +214,29 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
                 NSApp.activate(ignoringOtherApps:true)
                 alert.runModal()
             }
-            if b.evening && s.end==nil && m.minute>=s.earliest && b.eveningShown != m.key {
+            if !preview && b.evening && s.end==nil && m.minute>=s.earliest && b.eveningShown != m.key {
                 if change({$0.eveningShown=m.key;return true}) { remind(morning:false) }
             }
-        } else if b.morning && (2...6).contains(m.weekday) && m.minute>=b.rules.remind && m.minute<b.rules.minimum && b.skipped != m.key && b.morningShown != m.key && (b.snooze ?? .distantPast) <= Date() {
-            if change({$0.morningShown=m.key;return true}) { remind(morning:true) }
+        }
+        guard !preview, !choosingRecords, NSApp.modalWindow==nil,
+              let missing=b.missingPunch(at:m,date:Date()) else {return}
+        switch missing {
+        case .arrival:
+            if change({$0.morningShown=m.key;return true}) {remind(morning:true)}
+        case .departure(let day):
+            guard change({$0.departureShown=day;return true}) else {return}
+            let alert=NSAlert()
+            alert.messageText="还有一张下班卡没打"
+            alert.informativeText=day+" 只有上班记录。现在补填下班时间吗？"
+            alert.addButton(withTitle:"补下班卡")
+            alert.addButton(withTitle:"知道了")
+            NSApp.activate(ignoringOtherApps:true)
+            if alert.runModal() == .alertFirstButtonReturn,let shift=ledger.book.days[day],shift.end==nil {
+                show()
+                if let encoded=try? JSONEncoder().encode(day) {
+                    js("openMissingCheckout("+String(decoding:encoded,as:UTF8.self)+")")
+                }
+            }
         }
     }
     func remind(morning:Bool) {
@@ -232,6 +264,21 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
         let key=body["key"] as? String ?? "", m=current
         var saved=false
         switch action {
+        case "fitPanel":
+            guard let height=body["height"] as? Int,(150...4000).contains(height) else {return}
+            measuredHeight=CGFloat(height)
+            fitPanel()
+            return
+        case "personal":
+            guard let raw=body["value"],let data=try? JSONSerialization.data(withJSONObject:raw),
+                  let timing=try? JSONDecoder().decode(PersonalTiming.self,from:data),
+                  timing.resolved(ledger.book.rules)==timing else {
+                js("personalError('请检查打卡时段和提醒时间。')");return
+            }
+            if change({$0.personal=timing;$0.snooze=nil;return true}) {
+                js("personalSaved()")
+            } else {js("personalError('保存失败，请检查记录文件权限。')")}
+            return
         case "ready":
             ready=true;refresh()
             if !preview && CommandLine.arguments.contains("--show") && !panel.isShown {show()}
@@ -240,7 +287,7 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
                 firstInstall=false
                 if SMAppService.mainApp.status == .notRegistered {
                     do { try SMAppService.mainApp.register() }
-                    catch { self.message("请在牛马日记的设置中开启登录自启") }
+                    catch { self.message("请在牛马日记的设置中开启开机自启动") }
                     refresh()
                 }
                 if SMAppService.mainApp.status == .requiresApproval {
