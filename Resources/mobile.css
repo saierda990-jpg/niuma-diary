@@ -1,0 +1,66 @@
+#openLAN{width:100%;justify-content:space-between;padding:0;height:43px;background:transparent;font-weight:500;border-bottom:1px solid var(--line);border-radius:0}
+#lanSummary,#lanStatus,#lanDialog b,#lanPin{color:var(--teal)}
+#lanDialog{width:405px;padding:20px;font-size:13px}
+#lanDialog h2,#lanDialog .row{margin:0}
+#lanDialog p,#lanIntro{color:var(--sub);line-height:1.6}
+#lanStatus{margin:3px 0 12px}
+#lanDialog button:not(.primary){height:29px;font-size:13px;padding:0 10px}
+#lanDialog #lanSwitch{width:100%;margin-top:18px}
+#lanDialog summary{cursor:pointer;color:var(--teal);font-size:12px}
+#lanPrint,#lanAddress{display:block;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;font-size:12px;margin-bottom:8px}
+#lanQR{width:113px;height:113px;background:white;padding:10px;border-radius:10px;image-rendering:pixelated}
+#lanDialog .qrLine{gap:18px;justify-content:start}
+#lanPin{letter-spacing:2px;font-variant-numeric:tabular-nums}
+#lanForget{color:#ff9393}
+html:not(.phone) #phoneConnect,html:not(.phone) #phoneStatus{display:none}
+.phone{background:var(--bg)}
+.phone body{max-width:540px;margin:auto;padding:calc(14px + env(safe-area-inset-top)) 15px calc(24px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+.phone header{top:0;padding:6px 0;box-shadow:0 -30px 0 var(--bg),0 7px 0 var(--bg)}
+.phone header strong{font-size:17px;gap:6px}
+.phone nav{gap:2px}
+.phone nav button{padding:0 10px;height:34px}
+.phone #logo{width:30px;height:auto}
+.phone:not(.paired) body>:not(#phoneConnect):not(#notice){display:none!important}
+#phoneConnect{padding:11vh 16px 0;max-width:420px;margin:auto}
+.phoneBadge{font-size:20px;color:var(--teal);display:flex;align-items:center;gap:12px;font-weight:700;margin-bottom:46px}
+.phoneBadge:before{content:"";width:48px;height:48px;border-radius:12px;background:url(touch.png) center/cover}
+#phoneConnect h2{font-size:26px;margin-bottom:14px}
+#connectHelp{color:var(--sub);font-size:15px;line-height:1.8}
+#pairForm input{background:var(--panel);color:var(--ink);border:1px solid var(--line);width:100%;height:54px;margin:10px 0 16px;border-radius:12px;text-align:center;font:600 19px system-ui;letter-spacing:3px;user-select:text;-webkit-user-select:text}
+#pairError{color:var(--gold)}
+#phoneStatus{width:100%;margin-top:14px;gap:8px;padding:0 12px;height:36px;color:var(--sub);font-size:12px;font-weight:500;background:var(--panel)}
+#phoneStatus b{margin-left:auto;color:var(--teal)}
+#phoneStatus i{width:7px;height:7px;border-radius:50%;background:var(--gold)}
+#phoneStatus.online i{background:var(--teal)}
+.phone #weatherLabel{max-width:30%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.phone .date{font-size:12px;line-height:20px}
+.phone #settings .dataActions,.phone #checkUpdate,.phone #settings .withDetail,.phone #settings h3:nth-of-type(n+3),.phone #settings h3:nth-of-type(n+3)+section{display:none}
+.phone #settings #deviceInfo section{display:block;padding:10px 16px}
+#deviceDetails{font-size:12px;color:var(--sub);line-height:1.65}
+#deviceInfo .row{margin:0 0 8px}
+#exportPhone{font-size:13px;height:32px;color:var(--teal)}
+.phone #settings .updateRow{justify-content:center;margin-top:24px}
+.phone dialog{max-width:calc(100vw - 20px);max-height:85dvh;padding:17px}
+.phone dialog input:not([type=checkbox]){font-size:16px!important}
+.phone #planDialog .planRow{gap:4px}
+.phone #planDialog .planRow input:not([type=checkbox]){width:68px;padding:6px 2px}
+.phone #calendar button{min-width:0}
+.phone .legend{gap:13px;font-size:11px;white-space:nowrap}
+.phone #summary span{min-width:0}
+.phone .meter{font-size:12px;gap:5px}
+.phone #notice{top:calc(58px + env(safe-area-inset-top));white-space:normal;text-align:center;width:max-content}
+.phone .stats{padding:16px 14px!important}
+.phone .times strong{font-size:27px}
+.phone #hint{color:var(--sub)}
+.phone #punch{height:50px;margin-top:4px}
+.phone button{touch-action:manipulation}
+@media(max-width:374px){
+ .phone body{padding-inline:9px}
+ .phone nav button{padding-inline:6px}
+ .phone #logo{width:24px}
+ .phone .legend{gap:6px}
+ .phone #openPlan strong,.phone .meter{font-size:11px}
+ .phone dialog{padding:12px!important}
+ .phone .planRow{font-size:12px}
+ .phone .times strong{font-size:23px}
+}

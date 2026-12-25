@@ -14,6 +14,9 @@ struct PanelState: Encodable {
 }
 @MainActor
 final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKScriptMessageHandler, WKNavigationDelegate {
+    var server:LANServer?
+    var cachedQR:(String,String)?
+    var startingLAN=false,lanState="未开启"
     var item: NSStatusItem!
     let panel = NSPopover()
     var web: WKWebView!
@@ -59,6 +62,7 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
             NSApp.terminate(nil); return
         }
         if !preview {
+            if UserDefaults.standard.bool(forKey:"lanEnabled") {startLAN()}
             item = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
             if let button=item.button {
                 button.imagePosition = .imageOnly
@@ -297,6 +301,7 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
         let key=body["key"] as? String ?? "", m=current
         var saved=false
         switch action {
+        case "lan":handleLAN(key);return
         case "fitPanel":
             guard let height=body["height"] as? Int,(150...4000).contains(height) else {return}
             measuredHeight=CGFloat(height)
@@ -319,7 +324,7 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
             } else {js("personalError('保存失败，请检查记录文件权限。')")}
             return
         case "ready":
-            ready=true;refresh()
+            ready=true;refresh();displayLAN()
             if !preview && CommandLine.arguments.contains("--show") && !panel.isShown {show()}
             // Only the installer requests this, once on a clean user profile.
             if !preview && firstInstall {

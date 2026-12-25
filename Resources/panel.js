@@ -1,6 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const send = (action,args={}) => window.webkit.messageHandlers.clock.postMessage({action,...args});
+const send = (action,args={}) => window.phoneApp ? phoneApp.send(action,args) : window.webkit.messageHandlers.clock.postMessage({action,...args});
 const pad = n => String(n).padStart(2,'0');
 const time = t => t == null ? '--:--' : pad(Math.floor(t/60)%24)+':'+pad(t%60);
 const duration = t => Math.floor(t/60)+' 小时 '+pad(t%60)+' 分';
@@ -546,6 +546,28 @@ function resetPanel(){
  for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
  $('notice').hidden=true;select('today');
 }
+function displayLAN(info){
+ const on=!!info.origin;
+ $('lanSummary').textContent=(info.paired?'已配对':on?'已开启':'未开启')+' ›';
+ $('lanStatus').textContent=info.paired?'已配对 · '+info.status:info.status;
+ $('lanIntro').hidden=on;
+ $('lanSetup').hidden=!on;
+ $('lanSteps').hidden=!!info.paired;
+ $('lanPaired').hidden=!info.paired;
+ $('lanLast').textContent=info.last||'等待手机同步';
+ $('lanPin').textContent=info.code;
+ $('lanCode').textContent=info.code?'重新生成 · 5 分钟有效':'生成配对码';
+ $('lanSwitch').disabled=!!info.busy;
+ $('lanSwitch').textContent=on?'关闭局域网同步':'开启局域网同步';
+ $('lanSwitch').onclick=()=>send('lan',{key:on?'stop':'start'});
+ $('lanPrint').textContent=info.fingerprint;
+ $('lanAddress').textContent=info.origin;
+ if(info.qr)$('lanQR').src=info.qr;
+}
+$('openLAN').onclick=()=>{send('lan',{key:'info'});$('lanDialog').showModal()};
+$('closeLAN').onclick=()=>$('lanDialog').close();
+for(const key of ['Cert','Copy','Code'])$('lan'+key).onclick=()=>send('lan',{key:key.toLowerCase()});
+$('lanForget').onclick=()=>ask('解除手机配对？','手机本地记录将保留，同步停止。',()=>send('lan',{key:'forget'}));
 select('today');
 send('ready');
 // Measure the actual page instead of the viewport, so shorter tabs shrink again.

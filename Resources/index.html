@@ -1,11 +1,22 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline';  img-src 'self' file: data:">
-<link rel="stylesheet" href="panel.css">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071d2c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="touch.png"><link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="touch.png">
+<link rel="stylesheet" href="panel.css"><link rel="stylesheet" href="mobile.css">
 <title>牛马日记</title></head>
 <body>
+<script src="mobile.js"></script>
+<div id="phoneConnect" hidden>
+<div class="phoneBadge">牛马日记</div><h2>连接你的 Mac</h2>
+<p id="connectHelp">在 Mac 的「设置 → 手机同步」中生成配对码。</p>
+<form id="pairForm" hidden><input id="pairCode" aria-label="配对码" inputmode="numeric" autocomplete="one-time-code" placeholder="8 位配对码" maxlength="8" required pattern="[0-9]{8}"><button class="primary">配对并同步</button></form>
+<p id="pairError" role="alert"></p></div>
 <header><strong><canvas width="19" height="16" id="logo"></canvas>牛马日记</strong>
 <nav><button data-tab="today">今天</button><button data-tab="month">月报</button><button data-tab="settings">设置</button></nav></header>
+<button id="phoneStatus" hidden><i></i><span></span><b>同步</b></button>
 <main id="today">
 <div class="row date"><span id="date"></span><span id="weatherLabel"></span><b id="status"></b></div>
 <div class="pasture"><canvas id="meadow" width="194" height="96" role="img" aria-label="像素牧场里的牛和马"></canvas>
@@ -51,14 +62,37 @@
 <label>午休开始和结束时提醒<input type="checkbox" id="stages"></label>
 <label>到点提醒下班<input type="checkbox" id="evening"></label></section>
 <h3>系统设置</h3><section>
+<button id="openLAN"><span>手机同步</span><b id="lanSummary">未开启 ›</b></button>
 <label>开机自启动<input type="checkbox" id="login"></label>
 <p id="loginHint"></p>
 <div class="row weatherRow"><button id="openCity"><span id="cityName"></span> <b>切换 ›</b></button><small>Open-Meteo</small><input aria-label="实时天气" type="checkbox" id="weather"></div>
 </section>
+<div id="deviceInfo" hidden><h3>本机数据</h3><section>
+<div class="row"><b id="deviceCount"></b><button id="exportPhone">备份记录</button></div>
+<p id="deviceDetails"></p>
+</section></div>
 <div class="row dataActions"><button id="files" title="打开打卡记录文件夹">打卡数据</button><button id="importData">数据导入</button><button id="quit">退出牛马日记</button></div>
 <div class="row updateRow"><span id="version"></span><button id="checkUpdate">检查更新</button></div>
 <footer id="designCredit" lang="en">Designed by CB</footer>
 </main>
+<dialog id="lanDialog" aria-labelledby="lanTitle">
+<div class="row"><h2 id="lanTitle">手机同步</h2><button id="closeLAN">完成</button></div>
+<p id="lanStatus"></p>
+<div id="lanIntro">让 iPhone 独立记录打卡。两端在可互访的同一局域网时，打开手机端就会同步。首次连接需要在 iPhone 上安装并信任这台 Mac 生成的证书。</div>
+<div id="lanSetup" hidden>
+<div id="lanSteps">
+<p><b>1　安装本机证书</b>　<button id="lanCert">显示证书</button></p>
+<p>隔空投送选中的 .cer 到自己的 iPhone，核对指纹后安装。在「设置 → 通用 → 关于本机 → 证书信任设置」中信任它。</p>
+<details><summary>核对 SHA-256 指纹</summary><code id="lanPrint"></code></details>
+<p><b>2　扫码添加到主屏幕</b></p>
+<div class="row qrLine"><img id="lanQR" alt="手机端网址"><div><span id="lanAddress"></span><button id="lanCopy">复制网址</button></div></div>
+<p><b>3　从主屏幕打开，输入配对码</b></p>
+<div class="row"><strong id="lanPin"></strong><button id="lanCode">生成配对码</button></div>
+</div>
+<div id="lanPaired" hidden><p id="lanLast"></p><p>打开 iPhone 主屏幕的「牛马日记」即可同步。解除配对前，请先同步手机上未上传的记录。</p><button id="lanForget">解除配对</button></div>
+</div>
+<button id="lanSwitch" class="primary">开启局域网同步</button>
+</dialog>
 <dialog id="statsDialog" aria-labelledby="statsTitle">
 <div class="row"><h2 id="statsTitle"></h2><button id="closeStats" aria-label="关闭统计">×</button></div>
 <div class="statBox">

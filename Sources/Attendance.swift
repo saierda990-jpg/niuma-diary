@@ -149,6 +149,7 @@ enum MissingPunch: Equatable {
 }
 
 struct Book: Codable {
+    var sync: SyncHistory?
     var days: [String: Shift] = [:]
     var auto = true
     // Keep the legacy switch for existing records. Calendar weekday 1 is Sunday.
@@ -240,6 +241,7 @@ struct Book: Codable {
               (base..<(base+1440)).contains(start), (start..<(base+1440)).contains(end ?? start),
               key != now.key || (end ?? start) <= now.minute else { return false }
         guard key == now.key || end != nil, end.map({$0 > start}) ?? true else { return false }
+        sync?.markEdit(key)
         let keep = days[key]?.start == start && days[key]?.automatic == true
         days[key] = Shift(start:start,end:end,automatic:keep,schedule:snapshot)
         return true
@@ -259,6 +261,13 @@ final class Ledger {
     @discardableResult func update(_ change: (inout Book) -> Bool) throws -> Bool {
         var copy = book
         guard change(&copy) else { return false }
+        if var history=copy.sync {
+            history.revision += 1
+            for key in book.days.keys where copy.days[key]==nil {
+                history.deleted[key]=history.revision
+            }
+            copy.sync=history
+        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted,.sortedKeys]
         let data = try encoder.encode(copy)

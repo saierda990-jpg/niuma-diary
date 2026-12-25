@@ -281,3 +281,47 @@ precondition(checkout.finish(moment("2026-12-26 01:00:00")))
 precondition(missing(checkout,monday+"00:15:00")==nil)
 precondition(checkout.days["2026-12-25"]?.end==1500 && checkout.days["2026-12-26"]==nil)
 print("PASS independent missed checkout time, legacy fallback, working days, clock boundaries and overnight checkout")
+
+// Independent phone and desktop operations, including retries after a lost response.
+let replicaDir=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+defer {try? FileManager.default.removeItem(at:replicaDir)}
+let replica=try Ledger(replicaDir.appendingPathComponent("book.json"))
+try replica.update {$0.sync=SyncHistory();return true}
+let syncNow=at("23:57:00"), syncKey=syncNow.key
+let base=replica.book.sync!.revision
+try replica.update { $0.arrive(at("10:00:00")) }
+try replica.update { $0.finish(at("18:50:00")) }
+let offline=PhoneBatch(revision:base,changes:[
+    PhoneChange(seq:1,base:base,action:.arrive,key:syncKey,start:585),
+    PhoneChange(seq:2,base:base,action:.finish,key:syncKey,start:585,end:1170)])
+let merged=try replica.exchange(offline,now:syncNow)!
+precondition(merged.days[syncKey]?.start==585 && merged.days[syncKey]?.end==1170)
+let recovered=try Ledger(replica.location)
+let replay=try recovered.exchange(offline,now:syncNow)!
+precondition(replay.revision==merged.revision && replay.acknowledged==2)
+let noChange=try recovered.exchange(PhoneBatch(revision:replay.revision,changes:[]),now:syncNow)
+precondition(noChange==nil)
+try recovered.update {$0.edit(syncKey,605,1140,now:syncNow)}
+let late=PhoneBatch(revision:replay.revision,changes:[PhoneChange(seq:3,base:replay.revision,action:.finish,key:syncKey,start:525,end:1220)])
+let manual=try recovered.exchange(late,now:syncNow)!
+precondition(manual.days[syncKey]?.start==605 && manual.days[syncKey]?.end==1140)
+try recovered.update { $0.days.removeValue(forKey:syncKey) != nil }
+let stale=try recovered.exchange(PhoneBatch(revision:manual.revision,changes:[
+    PhoneChange(seq:4,base:manual.revision,action:.edit,key:syncKey,start:500,end:1230)]),now:syncNow)!
+precondition(stale.days[syncKey]==nil)
+let fill=try recovered.exchange(PhoneBatch(revision:stale.revision,changes:[
+    PhoneChange(seq:5,base:stale.revision,action:.edit,key:syncKey,start:598,end:1130)]),now:syncNow)!
+precondition(fill.days[syncKey]?.start==598)
+let remove=try recovered.exchange(PhoneBatch(revision:fill.revision,changes:[
+    PhoneChange(seq:6,base:fill.revision,action:.remove,key:syncKey)]),now:syncNow)!
+precondition(remove.days.isEmpty && recovered.book.skipped==syncKey)
+let invalid=PhoneBatch(revision:remove.revision,changes:[
+    PhoneChange(seq:7,base:remove.revision,action:.arrive,key:syncKey,start:560),
+    PhoneChange(seq:8,base:remove.revision,action:.edit,key:"2027-02-30",start:550)])
+precondition((try? recovered.exchange(invalid,now:syncNow))==nil)
+precondition(recovered.book.days.isEmpty && recovered.book.sync?.acknowledged==6)
+let settings=try recovered.exchange(PhoneBatch(revision:remove.revision,changes:[
+    PhoneChange(seq:7,base:remove.revision,action:.workdays,workdays:[2,3,4,5,6]),
+    PhoneChange(seq:8,base:remove.revision,action:.schedule,plan:oldDefault)]),now:syncNow)!
+precondition(settings.workdays.count==5 && settings.plan.typical==600)
+print("PASS LAN offline merge, idempotent retry, manual precedence, tombstones, rollback, workdays and schedule")

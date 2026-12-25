@@ -1,0 +1,6 @@
+{
+ "name":"牛马日记","short_name":"牛马日记","lang":"zh-CN",
+ "id":"/","start_url":"/","scope":"/","display":"standalone",
+ "theme_color":"#071d2c","background_color":"#071d2c",
+ "icons":[{"src":"/touch.png","sizes":"180x180","type":"image/png"}]
+}
