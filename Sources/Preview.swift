@@ -170,7 +170,14 @@ extension RanchDiary {
                 try await Task.sleep(for:.milliseconds(170))
                 try await check("window.scrollTo(0,document.body.scrollHeight);innerHeight===530 && document.body.scrollHeight>innerHeight")
                 try await Task.sleep(for:.milliseconds(180))
-                try await check("window.scrollY>0 && $('settings').lastElementChild.contains($('checkUpdate')) && $('checkUpdate').getBoundingClientRect().top>$('quit').getBoundingClientRect().bottom && $('checkUpdate').getBoundingClientRect().bottom<=innerHeight && document.querySelector('header').getBoundingClientRect().top>=0")
+                try await check("""
+                  window.scrollY>0 && $('settings').lastElementChild===$('designCredit') &&
+                  $('designCredit').textContent==='Designed by CB' &&
+                  $('checkUpdate').getBoundingClientRect().top>$('quit').getBoundingClientRect().bottom &&
+                  $('designCredit').getBoundingClientRect().top>$('checkUpdate').getBoundingClientRect().bottom &&
+                  $('designCredit').getBoundingClientRect().bottom<=innerHeight &&
+                  document.querySelector('header').getBoundingClientRect().top>=0
+                """)
                 try await capture("small")
                 previewHeightLimit=nil
                 try await check("window.scrollTo(0,0);true")

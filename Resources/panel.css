@@ -133,6 +133,7 @@ dialog .primary{height:34px;width:auto;font-size:14px;min-width:76px}
 @media(prefers-reduced-motion:no-preference){#stagesRow .passed b{animation:pop .32s ease-out}@keyframes pop{50%{transform:scale(1.18)}}}
 
 #settings .updateRow{margin:10px 0 0;padding-left:4px;color:var(--sub);font-size:12px}
+#designCredit{margin-top:4px;text-align:center;font-size:11px;line-height:16px;letter-spacing:.3px;color:#87adbd}
 #checkUpdate{height:27px;color:var(--teal);background:transparent;padding:0 4px;font-size:13px}
 #updates .row{justify-content:flex-end}
 #settings{margin-top:16px}
