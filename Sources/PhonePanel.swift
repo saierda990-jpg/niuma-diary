@@ -6,13 +6,15 @@ extension RanchDiary {
     var syncFolder:URL {
         ledger.location.deletingLastPathComponent().appendingPathComponent("局域网同步",isDirectory:true)
     }
-    var selectedIP:String? {
-        guard let ip=UserDefaults.standard.string(forKey:"lanDirectIP"),LANIdentity.isLANAddress(ip) else{return nil}
+    // Keep the original web origin for phones already paired using a numeric address.
+    private var pairedAddress:String? {
+        guard FileManager.default.fileExists(atPath:syncFolder.appendingPathComponent("phone.digest").path),
+              let ip=UserDefaults.standard.string(forKey:"lanDirectIP"),LANIdentity.isLANAddress(ip) else{return nil}
         return ip
     }
     func startLAN() {
         guard server==nil,!preview,!startingLAN else{return}
-        guard let host=selectedIP ?? LANIdentity.localName() else {lanState="请先在系统设置中设置本地主机名";displayLAN();return}
+        guard let host=pairedAddress ?? LANIdentity.localName() else {lanState="请先在系统设置中设置本地主机名";displayLAN();return}
         let dir=syncFolder
         startingLAN=true; lanState="正在准备本机证书…";displayLAN()
         Task {
@@ -25,6 +27,7 @@ extension RanchDiary {
                 }
                 svc.changed={ [weak self] in self?.refresh();self?.displayLAN() }
                 svc.weather={ [weak self] in self?.ledger.book.weather == false ? nil : self?.weather }
+                if !svc.paired {UserDefaults.standard.removeObject(forKey:"lanDirectIP")}
                 try svc.start()
                 server=svc
                 lanState="正在连接…"
@@ -34,28 +37,21 @@ extension RanchDiary {
     }
     func handleLAN(_ action:String) {
         if preview && action != "info" {return}
-        if action.hasPrefix("route:") {
-            guard !startingLAN,server?.paired == false,
-                  !FileManager.default.fileExists(atPath:syncFolder.appendingPathComponent("phone.digest").path) else{return}
-            let ip=String(action.dropFirst(6))
-            guard ip.isEmpty || LANIdentity.addresses().contains(ip) else {displayLAN();return}
-            if ip.isEmpty {UserDefaults.standard.removeObject(forKey:"lanDirectIP")}
-            else {UserDefaults.standard.set(ip,forKey:"lanDirectIP")}
-            server?.stop();server=nil
-            startLAN()
-            return
-        }
         switch action {
         case "start":startLAN()
-        case "stop":
+        case "cancelSetup","forget":
+            guard let current=server,current.paired == (action=="forget") else {displayLAN();return}
+            if current.paired {
+                do {try current.forget()}
+                catch {message("解除配对失败，请重试");return}
+            }
+            current.stop();server=nil;lanState="未开启"
+            UserDefaults.standard.removeObject(forKey:"lanDirectIP")
             UserDefaults.standard.set(false,forKey:"lanEnabled")
-            server?.stop();server=nil;lanState="未开启"
         case "code":
             guard let server,!server.paired else{return}
             server.newCode()
             DispatchQueue.main.asyncAfter(deadline:.now()+301){[weak self] in self?.displayLAN()}
-        case "forget":
-            do {try server?.forget()} catch {message("解除配对失败，请重试")}
         case "cert":
             if let url=server?.tls.certificate { NSWorkspace.shared.activateFileViewerSelecting([url]) }
         case "copy":
@@ -73,10 +69,7 @@ extension RanchDiary {
         let summary=svc?.lastSync.map { "最近同步 "+DateFormatter.localizedString(from:$0,dateStyle:.short,timeStyle:.short) }
         let address=svc?.origin ?? ""
         if cachedQR?.0 != address {cachedQR=(address,address.isEmpty ? "" : Self.pairQR(address))}
-        let ips=LANIdentity.addresses()
-        let unavailable=svc != nil && (selectedIP.map{!ips.contains($0)} ?? false)
-        let info=["status":unavailable ? "所选 IP 已离线，请先恢复原网络" : lanState,
-                  "ips":ips.joined(separator:","),"ip":selectedIP ?? "","inactive":unavailable ? "1":"","origin":address,"code":svc?.code ?? "",
+        let info=["status":lanState,"origin":address,"code":svc?.code ?? "",
                   "busy":startingLAN ? "1":"","paired":svc?.paired==true ? "1":"",
                   "last":summary ?? "",
                   "qr":cachedQR?.1 ?? ""]

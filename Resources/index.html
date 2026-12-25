@@ -12,7 +12,7 @@
 <div id="phoneConnect" hidden>
 <div class="phoneBadge">牛马日记</div><h2>连接你的 Mac</h2>
 <p id="connectHelp">在 Mac 的「设置 → 手机同步」中生成配对码。</p>
-<form id="pairForm" hidden><input id="pairCode" aria-label="配对码" inputmode="numeric" autocomplete="one-time-code" placeholder="8 位配对码" maxlength="8" required pattern="[0-9]{8}"><button class="primary">配对并同步</button></form>
+<form id="pairForm" hidden><input id="pairCode" aria-label="配对码" inputmode="numeric" autocomplete="one-time-code" placeholder="4 位配对码" maxlength="4" required pattern="[0-9]{4}"><button class="primary">配对并同步</button></form>
 <p id="pairError" role="alert"></p></div>
 <header><strong><canvas width="19" height="16" id="logo"></canvas>牛马日记</strong>
 <nav><button data-tab="today">今天</button><button data-tab="month">月报</button><button data-tab="settings">设置</button></nav></header>
@@ -76,13 +76,11 @@
 <footer id="designCredit" lang="en">Designed by CB</footer>
 </main>
 <dialog id="lanDialog" aria-labelledby="lanTitle">
-<div class="row"><h2 id="lanTitle">手机同步</h2><button id="closeLAN">完成</button></div>
+<div class="row"><h2 id="lanTitle">手机同步</h2><button id="cancelLAN">取消</button><button id="lanForget" hidden>解除配对</button></div>
 <p id="lanStatus"></p>
 <div id="lanIntro">让 iPhone 独立记录打卡。两端在可互访的同一局域网时，打开手机端就会同步。首次连接需要在 iPhone 上安装并信任这台 Mac 生成的证书。</div>
 <div id="lanSetup" hidden>
 <div id="lanSteps">
-<div class="row" id="routeRow"><b>连接方式</b><select id="lanRoute" aria-label="手机连接方式"></select></div>
-<p id="routeNote"></p>
 <ol class="lanGuide">
 <li>
 <div class="row"><b>安装本机证书</b><button id="lanCert">显示证书</button></div>
@@ -103,9 +101,10 @@
 </li>
 </ol>
 </div>
-<div id="lanPaired" hidden><p id="lanLast"></p><p>打开 iPhone 主屏幕的「牛马日记」即可同步。解除配对前，请先同步手机上未上传的记录。</p><button id="lanForget">解除配对</button></div>
+<div id="lanPaired" hidden><p id="lanLast"></p><p>两台设备在同一局域网时，从 iPhone 主屏幕打开「牛马日记」即可自动同步。</p></div>
 </div>
-<button id="lanSwitch" class="primary">开启局域网同步</button>
+<button id="lanStart" class="primary">开启局域网同步</button>
+<button id="closeLAN" class="primary" autofocus hidden>完成</button>
 </dialog>
 <dialog id="statsDialog" aria-labelledby="statsTitle">
 <div class="row"><h2 id="statsTitle"></h2><button id="closeStats" aria-label="关闭统计">×</button></div>

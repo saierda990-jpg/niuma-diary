@@ -28,7 +28,9 @@ final class LANServer {
         digest=try? Data(contentsOf:authFile)
     }
     func newCode() {
-        attempts=0; pin=String(Int.random(in:10000000...99999999))
+        attempts=0
+        let previous=pin
+        repeat {pin=String(format:"%04d",Int.random(in:0...9999))} while pin==previous
         expires=Date().addingTimeInterval(300)
     }
     func forget() throws {

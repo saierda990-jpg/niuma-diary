@@ -5,11 +5,9 @@
 #lanDialog p,#lanIntro{color:var(--sub);line-height:1.6}
 #lanStatus{margin:3px 0 12px}
 #lanDialog button:not(.primary){height:29px;font-size:13px;padding:0 10px}
-#lanDialog #lanSwitch{width:100%;margin-top:18px}
+#lanDialog .primary{width:100%;margin-top:18px}
 #lanSteps:not([hidden]){padding-bottom:2px}
 #lanAddress{display:block;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;font-size:12px;margin-bottom:8px}
-#lanRoute{color:var(--teal);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px;font-size:13px}
-#lanDialog #routeNote{font-size:12px;margin:5px 0 0}
 #lanDialog .lanGuide{list-style:none;margin:0 0 12px;padding:0;counter-reset:step}
 .lanGuide li{counter-increment:step;margin-top:15px}
 .lanGuide li b{line-height:20px}
@@ -18,13 +16,14 @@
 .lanGuide small{font-size:12px;color:var(--sub)}
 #lanDialog .lanGuide .row:not(:first-child){margin-top:10px}
 #lanDialog .pinLine{gap:14px}
-#lanCode{width:94px;flex:none}
-#lanPin{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;flex:1;font:700 18px/34px ui-rounded,system-ui;font-variant-numeric:tabular-nums;text-align:center}
-#lanPin span{height:34px;background:var(--bg);border-radius:6px;box-shadow:inset 0 0 0 1px var(--line)}
+#lanDialog #lanCode{width:116px;height:36px;flex:none}
+#lanPin{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;flex:1;max-width:212px;font:700 20px/36px ui-rounded,system-ui;font-variant-numeric:tabular-nums;text-align:center}
+#lanPin span{height:36px;background:var(--bg);border-radius:6px;box-shadow:inset 0 0 0 1px var(--line)}
 #lanPin span:empty::before{content:"";display:inline-block;width:10px;height:2px;background:var(--sub);vertical-align:middle;border-radius:1px}
 #lanQR{width:113px;height:113px;background:white;padding:10px;border-radius:10px;image-rendering:pixelated}
 #lanDialog .qrLine{gap:18px;justify-content:start}
 #lanForget{color:#ff9393}
+#lanPaired p:last-child{margin-bottom:4px}
 html:not(.phone) #phoneConnect,html:not(.phone) #phoneStatus{display:none}
 .phone{background:var(--bg)}
 .phone body{max-width:540px;margin:auto;padding:calc(14px + env(safe-area-inset-top)) 15px calc(24px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}

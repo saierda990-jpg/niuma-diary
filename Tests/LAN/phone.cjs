@@ -21,7 +21,13 @@ if(!lab||!fs.existsSync(lab+'/test-pin'))throw Error('Start the isolated LAN tes
  assert.deepEqual(check,[401,404]);
  await shot('pair');
  await p.locator('#pairCode').waitFor();
- await fill('#pairCode',fs.readFileSync(lab+'/test-pin','utf8'));
+ const pin=fs.readFileSync(lab+'/test-pin','utf8');
+ assert.match(pin,/^[0-9]{4}$/);
+ assert.deepEqual(await p.locator('#pairCode').evaluate(input=>{
+   const valid=value=>{input.value=value;return input.checkValidity()};
+   return [input.maxLength,valid('0123'),valid('123'),valid('12345678'),valid('abcd')];
+ }),[4,true,false,false,false]);
+ await fill('#pairCode',pin);
  await click('#pairForm button');
  await p.locator('html.paired').waitFor();
  await p.waitForFunction(()=>navigator.serviceWorker.controller!=null);

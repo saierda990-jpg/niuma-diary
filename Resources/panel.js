@@ -549,40 +549,35 @@ function resetPanel(){
 function displayLAN(info){
  const on=!!info.origin;
  $('lanSummary').textContent=(info.paired?'已配对':on?'已开启':'未开启')+' ›';
- $('lanStatus').textContent=info.paired?'已配对 · '+info.status:info.status;
+ $('lanStatus').textContent=info.paired&&info.status==='已开启'?'已配对':info.status;
  $('lanIntro').hidden=on;
  $('lanSetup').hidden=!on;
  $('lanSteps').hidden=!!info.paired;
- const route=$('lanRoute'), ips=(info.ips||'').split(',').filter(Boolean);
- route.replaceChildren(new Option('本机名 · Bonjour',''));
- for(const ip of ips)route.add(new Option('IP 直连 · '+ip,ip));
- if(info.inactive)route.add(new Option('已离线 · '+info.ip,info.ip));
- route.value=info.ip||'';
- route.disabled=!!info.busy||!!info.paired;
- $('routeNote').textContent=info.ip?'请使用此 IP 对应的证书。更换网络后，IP 可能会变化。':ips.length?'扫码超时可试试 IP 直连。两台设备仍需能互相访问。':'请让两台设备接入能互相访问的局域网。';
- route.onchange=()=>{
-  const value=route.value;
-  route.value=info.ip||'';
-  ask('切换连接方式？','请在 iPhone 上安装新地址对应的证书，然后重新扫码。',()=>send('lan',{key:'route:'+value}));
- };
- for(const id of ['lanCode','lanCopy','lanCert'])$(id).disabled=!!info.inactive;
- $('lanQR').hidden=!!info.inactive;
  $('lanPaired').hidden=!info.paired;
  $('lanLast').textContent=info.last||'等待手机同步';
  const pin=$('lanPin'),code=info.code||'';
- if(!pin.childElementCount)pin.replaceChildren(...Array.from({length:8},()=>document.createElement('span')));
+ if(!pin.childElementCount)pin.replaceChildren(...Array.from({length:4},()=>document.createElement('span')));
  if(pin.textContent!==code)Array.from(pin.children).forEach((slot,i)=>slot.textContent=code[i]||'');
  $('lanCode').textContent=code?'重新生成':'生成配对码';
- $('lanSwitch').disabled=!!info.busy;
- $('lanSwitch').textContent=on?'关闭局域网同步':'开启局域网同步';
- $('lanSwitch').onclick=()=>send('lan',{key:on?'stop':'start'});
+ $('lanStart').disabled=!!info.busy;
+ $('lanStart').hidden=on;
+ $('closeLAN').hidden=!on;
+ $('lanForget').hidden=!info.paired;
+ $('cancelLAN').hidden=!!info.paired;
+ $('cancelLAN').disabled=!!info.busy;
+ $('cancelLAN').textContent=on?'取消设置':'取消';
  $('lanAddress').textContent=info.origin;
  if(info.qr)$('lanQR').src=info.qr;
 }
 $('openLAN').onclick=()=>{send('lan',{key:'info'});$('lanDialog').showModal()};
+$('lanStart').onclick=()=>send('lan',{key:'start'});
 $('closeLAN').onclick=()=>$('lanDialog').close();
+$('cancelLAN').onclick=()=>{
+ if(!$('lanSetup').hidden)send('lan',{key:'cancelSetup'});
+ $('lanDialog').close();
+};
 for(const key of ['Cert','Copy','Code'])$('lan'+key).onclick=()=>send('lan',{key:key.toLowerCase()});
-$('lanForget').onclick=()=>ask('解除手机配对？','手机本地记录将保留，同步停止。',()=>send('lan',{key:'forget'}));
+$('lanForget').onclick=()=>ask('解除手机配对？','解除后将停止同步，两端的记录都会保留。请先确认手机上的记录已同步。',()=>send('lan',{key:'forget'}));
 select('today');
 send('ready');
 // Measure the actual page instead of the viewport, so shorter tabs shrink again.

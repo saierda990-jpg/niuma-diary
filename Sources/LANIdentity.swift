@@ -14,24 +14,6 @@ struct LANIdentity {
         let a=ip.rawValue
         return a[0]==10 || (a[0]==192 && a[1]==168) || (a[0]==172 && (16...31).contains(a[1]))
     }
-    // Offer only the Mac's active Ethernet and Wi-Fi addresses, never a VPN, public IP or typed host.
-    static func addresses() -> [String] {
-        var first:UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&first)==0, let first else{return []}
-        defer {freeifaddrs(first)}
-        var result=[String]()
-        for ptr in sequence(first:first,next:{$0.pointee.ifa_next}) {
-            let item=ptr.pointee
-            guard item.ifa_flags & UInt32(IFF_UP|IFF_RUNNING)==UInt32(IFF_UP|IFF_RUNNING),
-                  String(cString:item.ifa_name).hasPrefix("en"),
-                  let addr=item.ifa_addr,Int32(addr.pointee.sa_family)==AF_INET else {continue}
-            var text=[CChar](repeating:0,count:Int(INET_ADDRSTRLEN))
-            guard getnameinfo(addr,socklen_t(addr.pointee.sa_len),&text,socklen_t(text.count),nil,0,NI_NUMERICHOST)==0 else{continue}
-            let ip=String(cString:text)
-            if isLANAddress(ip),!result.contains(ip){result.append(ip)}
-        }
-        return result
-    }
     enum Issue:Error { case name,generate,key }
     init(folder:URL,host:String) throws {
         guard Self.isLANAddress(host) || host.range(of:"^[a-z0-9-]{1,63}[.]local$|^localhost$",options:.regularExpression) != nil else {throw Issue.name}

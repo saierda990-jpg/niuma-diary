@@ -188,27 +188,28 @@ extension RanchDiary {
                 try await check("$('login').closest('section')===$('weather').closest('section') && $('login').closest('section').previousElementSibling.textContent==='系统设置'")
                 try await check("$('openLAN').click();$('lanDialog').open && !$('lanIntro').hidden && $('lanSetup').hidden")
                 try await capture("lan")
-                try await check("displayLAN({status:'已开启',origin:'https://192.168.1.8:38437',ips:'192.168.1.8',ip:'192.168.1.8',code:''});$('lanRoute').value==='192.168.1.8' && $('lanRoute').options.length===2 && !$('lanCode').disabled")
                 let demoQR=Self.pairQR("https://niuma-diary.local:38437")
                 try await check("""
-                window.demoLAN={status:'已开启',origin:'https://niuma-diary.local:38437',ips:'192.168.1.8',code:'',qr:'\(demoQR)'};
+                window.demoLAN={status:'已开启',origin:'https://niuma-diary.local:38437',code:'',qr:'\(demoQR)'};
                 displayLAN(window.demoLAN);
-                window.pinBounds=()=>['lanPin','lanCode','lanSwitch'].map(id=>JSON.stringify($(id).getBoundingClientRect())).join();
+                window.pinBounds=()=>['lanPin','lanCode','closeLAN'].map(id=>JSON.stringify($(id).getBoundingClientRect())).join();
                 window.beforePin=pinBounds();
-                document.querySelectorAll('.lanGuide li').length===4 && !$('lanPrint') &&
-                $('lanPin').childElementCount===8 && !$('lanPin').textContent &&
+                document.querySelectorAll('.lanGuide li').length===4 && !$('lanPrint') && !document.querySelector('#lanSteps select') &&
+                $('lanPin').childElementCount===4 && !$('lanPin').textContent &&
                 $('lanDialog').scrollWidth<=$('lanDialog').clientWidth &&
-                $('lanSwitch').getBoundingClientRect().top-$('lanCode').getBoundingClientRect().bottom>=28
+                $('closeLAN').getBoundingClientRect().top-$('lanCode').getBoundingClientRect().bottom>=28
                 """)
                 try await capture("lanSetup")
-                try await check("displayLAN({...demoLAN,code:'12345678'});$('lanPin').textContent==='12345678' && pinBounds()===beforePin")
+                try await check("displayLAN({...demoLAN,code:'0528'});$('lanPin').textContent==='0528' && pinBounds()===beforePin")
                 try await capture("lanCode")
                 try await check("displayLAN(demoLAN);!$('lanPin').textContent && pinBounds()===beforePin")
-                try await check("displayLAN({...demoLAN,paired:'1'});$('lanSteps').hidden && !$('lanPaired').hidden")
-                print("PASS phone setup guide, empty and filled PIN layout, expiration and pairing")
-                try await check("displayLAN({status:'已离线',origin:'https://192.168.1.8:38437',ip:'192.168.1.8',inactive:'1',code:''});$('lanQR').hidden && $('lanCode').disabled")
-                try await check("displayLAN({status:'未开启',origin:'',code:''});$('lanSetup').hidden")
-                try await check("$('closeLAN').click();!$('lanDialog').open")
+                try await check("displayLAN({...demoLAN,paired:'1',last:'最近同步 12 月 25 日 18:05'});$('lanSteps').hidden && !$('lanPaired').hidden && $('cancelLAN').hidden && !$('lanForget').hidden && $('lanForget').parentNode===$('lanTitle').parentNode && $('lanStart').hidden && !$('closeLAN').hidden && $('closeLAN').textContent==='完成'")
+                try await capture("lanPaired")
+                try await check("$('lanForget').click();$('confirm').open")
+                try await check("$('no').click();$('lanDialog').open && !$('confirm').open")
+                try await check("$('closeLAN').click();!$('lanDialog').open && $('lanSummary').textContent.includes('已配对')")
+                try await check("displayLAN({status:'未开启',origin:'',code:''});$('lanSetup').hidden && $('closeLAN').hidden && $('lanForget').hidden && !$('lanStart').hidden")
+                print("PASS four-digit PIN, pairing layout, completion and unpair confirmation")
                 try await check("$('editWeek').click();$('weekDialog').open && draftDays.length===5 && $('weekSummary').textContent.includes('双休')")
                 try await capture("week")
                 try await check("$('weekPresets').children[1].click();draftDays.length===6 && draftDays.includes(7) && !draftDays.includes(1)")
