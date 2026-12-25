@@ -30,7 +30,7 @@ function select(tab){
  if(state) render(state);
 }
 for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>select(b.dataset.tab);
-const flags=['weather','auto','weekdaysOnly','stages','morning','evening','login'];
+const flags=['weather','auto','stages','morning','evening','login'];
 for(const id of flags)$(id).onchange=()=>send('toggle',{key:id,value:$(id).checked});
 function updateCountdown(text){
  if(!state || state.countdown==null)return;
@@ -56,10 +56,10 @@ function render(s){
  stages(shift,plan);
  $('punch').textContent=!shift?'上班打卡':done?'修改打卡时间':'下班打卡';
  $('punch').className='primary'+(shift&&(done||minute<earliest)?' secondary':'');
- $('hint').textContent=!shift?(book.skipped===key?'今天已暂停自动打卡':!book.auto?'解锁打卡已关闭，可在设置中开启':book.weekdaysOnly?'已开启工作日解锁打卡':'已开启每日解锁打卡'):done?'今天辛苦了，明天见':'';
+ $('hint').textContent=!shift?(book.skipped===key?'今天已暂停自动打卡':!book.auto?'解锁打卡已关闭，可在设置中开启':!s.workdays.includes(s.weekday)?'休息日不自动打卡，可手动记录加班':s.workdays.length===7?'已开启每日解锁打卡':'已开启工作日解锁打卡'):done?'今天辛苦了，明天见':'';
  $('hint').hidden=!!shift&&!done;
  for(const id of flags)$(id).checked=id==='login'?s.login:id==='weather'?book.weather!==false:book[id];
- $('weekdaysOnly').disabled=!book.auto&&!book.morning;
+ $('weekSummary').textContent=weekSummary(s.workdays);
  $('loginHint').textContent=s.approval?'请在系统设置的「登录项与扩展」中允许启动。':s.login?'':'自动打卡和提醒需要应用在后台运行。';
  if(page==='month') calendar();
  scene();
@@ -99,11 +99,51 @@ function renderPlan(r){
  const t=state.timing;
  const half=t.follow&&t.from===planStart(r)-30&&t.to===planStart(r)+30;
  $('autoHint').textContent=(half?'上班前后半小时（'+time(t.from)+'–'+time(t.to)+'）':time(t.from)+'–'+time(t.to)+' ' )+'首次解锁时打卡';
- const next=state.book.weekdaysOnly?'下一工作日':'次日';
- $('remindHint').textContent=time(t.to+t.delay)+' 未打上班卡时提醒，漏打下班卡'+next+'提醒';
+ const next=state.workdays.length===7?'次日':'下个工作日';
+ $('remindHint').textContent='上班漏打 '+time(t.to+t.delay)+' 提醒 · 下班漏打'+next+'提醒';
  $('stages').disabled=!r.lunch;
  $('cityName').textContent=state.city.name+'天气';
 }
+// Use the same weekday numbers as Calendar and display Monday first.
+const weekOrder=[2,3,4,5,6,7,1];
+const weekName=d=>'周'+'日一二三四五六'[d-1];
+function weekSummary(days){
+ const rest=weekOrder.filter(d=>!days.includes(d));
+ if(!rest.length)return '无休 · 每天上班';
+ if(rest.length===1)return '单休 · '+weekName(rest[0])+'休';
+ if(rest.length===2)return '双休 · '+rest.map(weekName).join('、')+'休';
+ return '每周 '+days.length+' 天 · '+weekOrder.filter(d=>days.includes(d)).map(weekName).join('、');
+}
+function isWorkday(key){
+ return state.workdays.includes(new Date(key+'T00:00:00Z').getUTCDay()+1)
+}
+let draftDays=[];
+function setWeek(days){
+ draftDays=weekOrder.filter(d=>days.includes(d));
+ for(const button of $('weekDays').children)button.setAttribute('aria-pressed',draftDays.includes(+button.dataset.day));
+ for(const preset of $('weekPresets').children){
+  const count=+preset.dataset.count;
+  preset.setAttribute('aria-pressed',count===draftDays.length && weekOrder.slice(0,count).every(d=>draftDays.includes(d)));
+ }
+ $('weekCount').textContent=draftDays.length?'每周 '+draftDays.length+' 天':'请至少选择一天';
+ $('saveWeek').disabled=!draftDays.length;
+}
+for(const d of weekOrder){
+ const b=document.createElement('button');
+ b.type='button';b.dataset.day=d;b.textContent=weekName(d).slice(1);
+ b.setAttribute('aria-label',weekName(d));
+ b.onclick=()=>setWeek(draftDays.includes(d)?draftDays.filter(v=>v!==d):[...draftDays,d]);
+ $('weekDays').append(b)
+}
+for(const button of $('weekPresets').children)button.onclick=()=>setWeek(weekOrder.slice(0,+button.dataset.count));
+$('editWeek').onclick=()=>{setWeek(state.workdays);$('weekDialog').showModal()};
+$('closeWeek').onclick=()=>$('weekDialog').close();
+$('weekForm').onsubmit=e=>{
+ e.preventDefault();
+ if(draftDays.length)send('workdays',{value:draftDays})
+};
+function weekSaved(){$('weekDialog').close();note('工作日已保存')}
+function weekError(){$('weekCount').textContent='保存失败，请重试'}
 const fields=['typical','minimum','lunchFrom','lunchTo'];
 // Recover the equivalent start for a v1.3.0 plan entered as net hours.
 function planStart(r){
@@ -146,7 +186,6 @@ for(const key of fields){
 }
 $('planForm').oninput=readPlan;
 $('openPlan').onclick=()=>{loadPlan(state.plan);$('planDialog').showModal()};
-$('resetPlan').onclick=()=>loadPlan(state.legacy);
 $('closePlan').onclick=()=>$('planDialog').close();
 $('planForm').onsubmit=e=>{e.preventDefault();const value=readPlan();if(value)send('schedule',{value})};
 function scheduleSaved(){$('planDialog').close();note('作息已保存，已完成的记录保持不变')}
@@ -169,6 +208,7 @@ function personalError(text){
 function readTiming(){
  const from=readClock($('unlockFrom')),to=readClock($('unlockTo'));
  const follow=$('followTime').checked;
+ $('resetTiming').hidden=follow;
  $('unlockFrom').disabled=$('unlockTo').disabled=follow;
  if(![from,to].every(Number.isFinite))return timingError('请填写完整的时间，例如 09:30。');
  if(from<state.plan.rollover||from>to||to>=state.plan.minimum)
@@ -178,6 +218,8 @@ function readTiming(){
 }
 function readReminder(){
  const remind=readClock($('remind')),t=state.timing;
+ $('resetReminder').hidden=remind===t.to+1;
+ $('resetReminder').textContent='改为最早的 '+time(t.to+1);
  if(!Number.isFinite(remind))return reminderError('请填写完整的时间，例如 10:31。');
  if(remind<=t.to||remind>state.plan.minimum)
   return reminderError('请选择 '+time(t.to+1)+' 至 '+time(state.plan.minimum)+' 之间的提醒时间。');
@@ -198,6 +240,7 @@ $('editWindow').onclick=()=>{
  $('personalDialog').showModal();
 };
 $('editReminder').onclick=()=>{
+ $('nextCheckout').textContent=(state.workdays.length===7?'次日':'下个工作日')+' '+time(state.timing.from)+' 起提醒补卡';
  $('remind').value=time(state.timing.to+state.timing.delay);
  readReminder();
  $('reminderDialog').showModal();
@@ -265,13 +308,13 @@ function stages(row,r){
 
 // A late start is independent of hours worked. Never infer a fixed schedule
 // for older records that predate the flexible switch.
-function lateMinutes(start,r){
- return r.flexible===false ? max(0,start-r.typical) : 0;
+function lateMinutes(key,start,r){
+ return r.flexible===false && isWorkday(key) ? max(0,start-r.typical) : 0;
 }
 function lateDuration(n){return n<60?n+' 分钟':workLength(n)}
 function dayMark(key,shift,today){
  if(key>today)return null;
- if(!shift)return ['missing','未打卡'];
+ if(!shift)return isWorkday(key)?['missing','未打卡']:null;
  if(shift.end==null)return key===today?['pending','工作中']:['missing','缺下班卡'];
  const r=rulesFor(key);
  return shift.end>=earliestEnd(shift.start,r)&&netMinutes(shift.start,shift.end,r)>=goalOf(r)
@@ -286,7 +329,7 @@ function monthlyStats(period){
   if(!key.startsWith(period+'-')||key>state.key)continue;
   const r=rulesFor(key);
   if(r.flexible===false)hasFixed=true;
-  const late=lateMinutes(s.start,r);
+  const late=lateMinutes(key,s.start,r);
   if(late){
    lateByDay.set(Number(key.slice(-2)),late);
    totalLate+=late;
@@ -318,7 +361,7 @@ function showStats(report,days){
  $('statsExtra').textContent=count?workLength(extra):'—';
  $('statsStart').textContent=clockWithDay(start);
  $('statsEnd').textContent=clockWithDay(end);
- $('lateLegend').hidden=$('lateStats').hidden=$('lateHint').hidden=!showLate;
+ $('lateStats').hidden=$('lateHint').hidden=!showLate;
  $('lateDays').textContent=lateByDay.size+' 天';
  $('lateTotal').textContent=lateDuration(totalLate);
  $('statsPeak').textContent=longest?Number(longest.key.slice(-2))+' 日  ·  '+workLength(longest.net):'—';
@@ -377,6 +420,11 @@ function calendar(){
      dot.className='late';b.append(dot);
      b.title+=' · 迟到 '+lateDuration(late);
     }
+    b.setAttribute('aria-label',k+' '+b.title);
+   }
+   if(!mark&&!b.disabled){
+    b.classList.add('rest');
+    b.title='休息日，可记录加班';
     b.setAttribute('aria-label',k+' '+b.title);
    }
    b.onclick=()=>edit(k);grid.append(b);
@@ -440,7 +488,7 @@ function editFeedback(){
   }else if(state.book.days[editDay]?.automatic&&start===state.book.days[editDay].start){
    detail+=' · 解锁打卡';
   }
-  const late=lateMinutes(start,rulesFor(editDay));
+  const late=lateMinutes(editDay,start,rulesFor(editDay));
   if(late)detail+=' · 迟到 '+lateDuration(late);
  }
  $('detail').textContent=detail;

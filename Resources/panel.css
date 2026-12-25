@@ -117,7 +117,6 @@ dialog .primary{height:34px;width:auto;font-size:14px;min-width:76px}
 #planError,#personalHint,#reminderError{color:var(--gold)}
 #planError:empty,#personalHint:empty,#reminderError:empty{display:none}
 #closePlan,#closeCity{margin-left:auto}
-#resetPlan{padding:0 4px;background:none;color:var(--sub)}
 #cityQuery{width:100%;font:14px system-ui;text-align:left;padding:9px}
 #cityList{max-height:280px;overflow:auto}
 #cityList button{margin:4px 0;justify-content:space-between;width:100%;overflow:hidden}
@@ -141,7 +140,25 @@ dialog .primary{height:34px;width:auto;font-size:14px;min-width:76px}
 #settings section{padding:4px 16px;margin:0}
 #settings label{min-height:43px}
 #settings section p{margin:0 0 9px;font-size:12px;line-height:18px}
-#settings .weatherRow{height:44px}
+#settings .weatherRow{height:44px;border-top:1px solid var(--line)}
+#editWeek{width:100%;background:none;padding:0;min-height:44px;font-weight:500}
+#editWeek b{color:var(--teal);font-size:12px}
+#weekSummary{color:var(--sub);font-size:13px;font-weight:400;margin-left:auto}
+#weekDialog{width:404px;padding:20px}
+#weekPresets,#weekDays{display:flex;gap:6px;margin:12px 0 0}
+#weekPresets{border-radius:10px;background:var(--bg);padding:4px;gap:3px}
+#weekPresets button,#weekDays button{flex:1;padding:0;color:var(--sub)}
+#weekPresets button{background:none;height:30px}
+#weekPresets button[aria-pressed=true]{background:#245367;color:var(--teal)}
+#weekDays button[aria-pressed=true]{background:var(--teal);color:var(--bg)}
+#weekDays button{height:40px}
+#weekCount{font-size:13px;color:var(--sub)}
+#weekForm .row{margin-top:20px}
+#closeWeek{margin-left:auto}
+#reminderDialog .reminderLine{font-size:13px;min-height:52px;gap:6px;color:var(--sub)}
+#reminderDialog .reminderLine>:first-child{font-size:14px;font-weight:600;color:var(--ink)}
+#reminderDialog #resetReminder{font-size:12px}
+#calendar button.rest{color:var(--sub)}
 #settings .dataActions{margin-top:18px}
 #settings input[type=checkbox]{margin:0}
 #settings .withDetail{border-bottom:1px solid var(--line);padding:4px 0 10px}
@@ -151,7 +168,7 @@ dialog .primary{height:34px;width:auto;font-size:14px;min-width:76px}
 #personalDialog .planRow{min-height:50px}
 #personalDialog input:disabled{opacity:.7}
 #closeTiming,#closeReminder{margin-left:auto}
-#resetTiming,#resetReminder{background:transparent;padding:0;color:var(--sub)}
+#resetTiming,#resetReminder{background:transparent;padding:0;color:var(--teal)}
 header{position:sticky;top:0;background:var(--bg);z-index:2;box-shadow:0 6px 0 var(--bg)}
 body:has(dialog[open]){overflow:hidden}
 #openCity{min-width:0}

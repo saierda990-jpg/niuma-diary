@@ -3,6 +3,7 @@ import WebKit
 import ServiceManagement
 
 struct PanelState: Encodable {
+    let workdays:[Int]
     let version:String
     let timing:PersonalTiming
     let plan:Schedule, legacy:Schedule, city:City, offset:Int
@@ -154,15 +155,20 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
         let font=NSFont.monospacedDigitSystemFont(ofSize:NSFont.systemFontSize,weight:.medium)
         let label=text as NSString
         let size=label.size(withAttributes:[.font:font])
-        let image=NSImage(size:NSSize(width:ceil(size.width),height:ceil(size.height)),flipped:false) { rect in
-            let dark=NSAppearance.currentDrawing().bestMatch(from:[.darkAqua,.aqua]) == .darkAqua
-            let blue=dark ? NSColor(srgbRed:0.28,green:0.73,blue:1,alpha:1)
-                          : NSColor(srgbRed:0,green:0.32,blue:0.79,alpha:1)
-            let (filled,rest)=rect.divided(atDistance:rect.width*progress,from:.minXEdge)
-            for (part,color) in [(rest,NSColor.labelColor),(filled,blue)] where !part.isEmpty {
+        let inset:CGFloat=10
+        let image=NSImage(size:NSSize(width:ceil(size.width)+2*inset,height:20),flipped:false) { rect in
+            // Match the selected tab and secondary text in panel.css in either menu appearance.
+            let background=NSColor(srgbRed:25/255,green:68/255,blue:84/255,alpha:1)
+            let mint=NSColor(srgbRed:97/255,green:229/255,blue:205/255,alpha:1)
+            let pending=NSColor(srgbRed:162/255,green:199/255,blue:213/255,alpha:1)
+            background.setFill()
+            NSBezierPath(roundedRect:rect,xRadius:rect.height/2,yRadius:rect.height/2).fill()
+            let origin=NSPoint(x:inset,y:round((rect.height-size.height)/2))
+            let (filled,rest)=rect.divided(atDistance:inset+size.width*progress,from:.minXEdge)
+            for (part,color) in [(rest,pending),(filled,mint)] where !part.isEmpty {
                 NSGraphicsContext.saveGraphicsState()
                 NSBezierPath(rect:part).addClip()
-                label.draw(at:rect.origin,withAttributes:[.font:font,.foregroundColor:color])
+                label.draw(at:origin,withAttributes:[.font:font,.foregroundColor:color])
                 NSGraphicsContext.restoreGraphicsState()
             }
             return true
@@ -173,13 +179,13 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
     func updateMenu(_ text:String, shift:Shift?, at now:Moment) {
         guard let button=item?.button else {return}
         let progress=problem.isEmpty && shift?.end==nil ? shift?.menuProgress(at:now) ?? 0 : 0
-        let title=problem.isEmpty ? (progress==1 ? "距下班 00:00:00" : text) : "保存失败"
+        let title=problem.isEmpty ? text : "保存失败"
         button.image=Self.menuText(title,progress:progress)
-        button.setAccessibilityLabel("牛马日记 · "+(progress==1 ? "可下班" : title))
+        button.setAccessibilityLabel("牛马日记 · "+title)
     }
     func refresh() {
         let m=current, b=ledger.book, s=b.days[m.key]
-        let status=s?.status(at:m.minute) ?? (b.skipped==m.key ? "今日休息":"未打卡")
+        let status=s?.status(at:m.minute) ?? (b.skipped==m.key || !b.workingDays.contains(m.weekday) ? "今日休息":"未打卡")
         let countdown=s?.countdown(at:m)
         updateMenu(countdown ?? status,shift:s,at:m)
         item?.button?.toolTip=problem.isEmpty ? "牛马日记 · "+status : problem
@@ -188,7 +194,7 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
         syncSky()
         let city=b.city ?? .shenzhen, date=sampleDate ?? Date()
         let offset=TimeZone(identifier:city.timezone)?.secondsFromGMT(for:date) ?? 28800
-        let state=PanelState(version:Releases.current,timing:b.timing,plan:b.rules,legacy:Schedule(),city:city,offset:offset,timestamp:(sampleDate ?? Date()).timeIntervalSince1970,sky:b.weather == false ? nil : weather,key:m.key,minute:m.minute,weekday:m.weekday,countdown:countdown,book:b,worked:s?.worked(at:m.minute) ?? 0,earliest:s?.earliest,status:status,login:login == .enabled,approval:login == .requiresApproval,visible:isVisible,reduce:NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        let state=PanelState(workdays:b.workingDays,version:Releases.current,timing:b.timing,plan:b.rules,legacy:Schedule(),city:city,offset:offset,timestamp:(sampleDate ?? Date()).timeIntervalSince1970,sky:b.weather == false ? nil : weather,key:m.key,minute:m.minute,weekday:m.weekday,countdown:countdown,book:b,worked:s?.worked(at:m.minute) ?? 0,earliest:s?.earliest,status:status,login:login == .enabled,approval:login == .requiresApproval,visible:isVisible,reduce:NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         if let data=try? JSONEncoder().encode(state) {
             js("render("+String(decoding:data,as:UTF8.self)+")")
         }
@@ -218,7 +224,7 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
         if stamp==lastMinute {
             // Only the digits change between minute boundaries. Avoid rendering
             // the entire WebView, reading settings or fetching weather each second.
-            guard let shift=ledger.book.days[m.key],m.minute<shift.earliest,
+            guard let shift=ledger.book.days[m.key],
                   let text=shift.countdown(at:m) else {return}
             if problem.isEmpty { updateMenu(text,shift:shift,at:m) }
             if ready && isVisible, let data=try? JSONEncoder().encode(text) {
@@ -295,6 +301,12 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
             guard let height=body["height"] as? Int,(150...4000).contains(height) else {return}
             measuredHeight=CGFloat(height)
             fitPanel()
+            return
+        case "workdays":
+            guard let days=body["value"] as? [Int], Book.validWeek(days) else {return}
+            if change({ $0.workdays=days; $0.weekdaysOnly=Set(days)==Set(2...6); return true }) {
+                js("weekSaved()")
+            } else {js("weekError()")}
             return
         case "personal":
             guard let raw=body["value"],let data=try? JSONSerialization.data(withJSONObject:raw),
@@ -378,7 +390,6 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
                 change {b in
                     switch key {
                     case "auto":b.auto=v
-                    case "weekdaysOnly":b.weekdaysOnly=v
                     case "stages":b.stages=v
                     case "weather":b.weather=v
                     case "morning":b.morning=v

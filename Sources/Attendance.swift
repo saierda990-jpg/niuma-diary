@@ -53,8 +53,8 @@ struct Shift: Codable, Equatable {
             else { label="午休剩余";target=r.lunchTo }
         }
         let left = (target-now.minute)*60-now.second
-        guard left>0 else { return "可下班" }
-        return label+String(format:" %02d:%02d:%02d",left/3600,left/60%60,left%60)
+        let seconds=abs(left)
+        return (left>0 ? label : "已超时")+String(format:" %02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60)
     }
     // The menu fills over the whole shift, even when the countdown switches stages.
     func menuProgress(at now:Moment) -> Double {
@@ -144,7 +144,16 @@ enum MissingPunch: Equatable {
 struct Book: Codable {
     var days: [String: Shift] = [:]
     var auto = true
+    // Keep the legacy switch for existing records. Calendar weekday 1 is Sunday.
     var weekdaysOnly = false
+    var workdays: [Int]?
+    static func validWeek(_ days:[Int]) -> Bool {
+        (1...7).contains(days.count) && Set(days).count==days.count && days.allSatisfy { (1...7).contains($0) }
+    }
+    var workingDays:[Int] {
+        if let workdays, Self.validWeek(workdays) {return workdays}
+        return weekdaysOnly ? [2,3,4,5,6] : [2,3,4,5,6,7,1]
+    }
     var schedule: Schedule?
     var city: City?
     var stages: Bool?
@@ -161,18 +170,18 @@ struct Book: Codable {
     var timing: PersonalTiming { (personal ?? .previous(rules)).resolved(rules) }
 
     func missingPunch(at m: Moment, date: Date) -> MissingPunch? {
-        guard morning, skipped != m.key, !weekdaysOnly || (2...6).contains(m.weekday),
+        guard morning, skipped != m.key, workingDays.contains(m.weekday),
               m.minute>=timing.from, m.minute<=rules.minimum else {return nil}
         // A checkout after midnight still belongs to the day the shift began.
-        // On Monday include Friday and any intervening weekend shift.
-        let lookback=weekdaysOnly && m.weekday==2 ? 3:1
-        for n in 1...lookback {
+        // Include shifts on intervening days off, stopping at the previous working day.
+        for n in 1...7 {
             guard let prior=Calendar.current.date(byAdding:.day,value:-n,to:date) else {continue}
-            let key=Moment(prior,rollover:rules.rollover).key
+            let previous=Moment(prior,rollover:rules.rollover), key=previous.key
             if let shift=days[key],shift.end==nil {
                 if departureShown != key {return .departure(key)}
                 break
             }
+            if workingDays.contains(previous.weekday) {break}
         }
         if days[m.key]==nil && m.minute>=timing.reminder && morningShown != m.key &&
             (snooze ?? .distantPast)<=date {return .arrival}
@@ -189,7 +198,7 @@ struct Book: Codable {
     mutating func unlock(_ m: Moment) -> Bool {
         let window=timing
         guard auto, (window.from...window.to).contains(m.minute), skipped != m.key,
-              !weekdaysOnly || (2...6).contains(m.weekday) else { return false }
+              workingDays.contains(m.weekday) else { return false }
         return arrive(m, automatic: true)
     }
     mutating func arrive(_ m: Moment, automatic: Bool = false) -> Bool {
