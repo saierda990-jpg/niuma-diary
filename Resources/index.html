@@ -28,7 +28,7 @@
 </button>
 <div id="calendar"></div>
 <div class="legend">
-<span><i class="met"></i>达标</span><span><i class="missing"></i>缺卡</span><span><i class="pending"></i>进行中或未达标</span>
+<span><i class="met"></i>达标</span><span><i class="missing"></i>缺卡</span><span><i class="pending"></i>进行中或未达标</span><span id="lateLegend" hidden><i class="late"></i>迟到</span>
 
 </div>
 
@@ -66,9 +66,9 @@
 </div>
 <div class="statPair"><div>平均上班<b id="statsStart"></b></div><div>平均下班<b id="statsEnd"></b></div></div>
 <div class="statPair"><div>达标率<b id="statsRate"></b></div><div>累计超出目标<b id="statsExtra"></b></div></div>
-<div class="statPair"><div>跨夜下班<b id="statsNight"></b></div><div>解锁打卡<b id="statsUnlock"></b></div></div>
+<div class="statPair" id="lateStats" hidden><div>迟到天数<b id="lateDays"></b></div><div>累计迟到时长<b id="lateTotal"></b></div></div>
 <div class="row statPeak">最长工作日<b id="statsPeak"></b></div>
-<p>仅统计上下班已打卡的日期，扣除午休。跨夜工时全部计入上班当天，超出目标的工时按天累加。</p>
+<p>工时按完整打卡记录计算，扣除午休，跨夜计入上班日。<span id="lateHint" hidden>紫点表示迟到，仅按固定作息的上班时间统计。</span></p>
 </dialog>
 <dialog id="importDialog" aria-labelledby="importTitle">
 <h2 id="importTitle">数据导入</h2>

@@ -259,6 +259,12 @@ function stages(row,r){
  }
 }
 
+// A late start is independent of hours worked. Never infer a fixed schedule
+// for older records that predate the flexible switch.
+function lateMinutes(start,r){
+ return r.flexible===false ? max(0,start-r.typical) : 0;
+}
+function lateDuration(n){return n<60?n+' 分钟':workLength(n)}
 function dayMark(key,shift,today){
  if(key>today)return null;
  if(!shift)return ['missing','未打卡'];
@@ -270,12 +276,20 @@ function dayMark(key,shift,today){
 // Records are keyed by the workday. Keep 01:00 as minute 1500 until display,
 // including when averaging 23:00 and 01:00 or crossing a month boundary.
 function monthlyStats(period){
- const entries=[];
+ const entries=[],lateByDay=new Map();
+ let totalLate=0,hasFixed=false;
  for(const [key,s] of Object.entries(state.book.days)){
-  if(!key.startsWith(period+'-')||key>state.key||s.end==null)continue;
+  if(!key.startsWith(period+'-')||key>state.key)continue;
   const r=rulesFor(key);
+  if(r.flexible===false)hasFixed=true;
+  const late=lateMinutes(s.start,r);
+  if(late){
+   lateByDay.set(Number(key.slice(-2)),late);
+   totalLate+=late;
+  }
+  if(s.end==null)continue;
   const net=netMinutes(s.start,s.end,r),goal=goalOf(r);
-  entries.push({key,start:s.start,end:s.end,net,goal,automatic:s.automatic,met:dayMark(key,s,state.key)[0]==='met'});
+  entries.push({key,start:s.start,end:s.end,net,goal,met:dayMark(key,s,state.key)[0]==='met'});
  }
  const count=entries.length;
  const sum=f=>entries.reduce((total,e)=>total+f(e),0);
@@ -283,13 +297,13 @@ function monthlyStats(period){
  const longest=entries.reduce((best,e)=>!best||e.net>best.net?e:best,null);
  return {entries,count,longest,total:sum(e=>e.net),average:avg(e=>e.net),
   start:avg(e=>e.start),end:avg(e=>e.end),met:sum(e=>+e.met),
-  extra:sum(e=>max(0,e.net-e.goal)),overnight:sum(e=>+(e.end>=1440)),
-  automatic:sum(e=>e.automatic?1:0)};
+  extra:sum(e=>max(0,e.net-e.goal)),lateByDay,totalLate,
+  showLate:hasFixed || (period===state.key.slice(0,7) && state.plan.flexible===false)};
 }
 const compactWork=n=>n==null?'—':floor(n/60)+'h '+pad(n%60)+'m';
 const clockWithDay=n=>n==null?'—':(n>=1440?'次日 ':'')+time(n);
 function showStats(report,days){
- const {entries,count,longest,total,average,start,end,met,extra,overnight,automatic}=report;
+ const {entries,count,longest,total,average,start,end,met,extra,lateByDay,totalLate,showLate}=report;
  $('summaryDays').textContent=count+' 天';
  $('summaryTotal').textContent=compactWork(total);
  $('summaryAverage').textContent=compactWork(average);
@@ -300,8 +314,9 @@ function showStats(report,days){
  $('statsExtra').textContent=count?workLength(extra):'—';
  $('statsStart').textContent=clockWithDay(start);
  $('statsEnd').textContent=clockWithDay(end);
- $('statsNight').textContent=overnight+' 天';
- $('statsUnlock').textContent=automatic+' 天';
+ $('lateLegend').hidden=$('lateStats').hidden=$('lateHint').hidden=!showLate;
+ $('lateDays').textContent=lateByDay.size+' 天';
+ $('lateTotal').textContent=lateDuration(totalLate);
  $('statsPeak').textContent=longest?Number(longest.key.slice(-2))+' 日  ·  '+workLength(longest.net):'—';
  const chart=$('dailyChart');
  chart.replaceChildren();
@@ -313,6 +328,13 @@ function showStats(report,days){
    bar.style.height=max(4,100*entry.net/max(1,longest.net))+'%';
    bar.className=entry.met?'met':'pending';
    bar.title=day+' 日 · '+workLength(entry.net)+' · '+(entry.met?'达标':'未达标');
+  }
+  const late=lateByDay.get(day);
+  if(late){
+   bar.dataset.late=late;
+   bar.title=(bar.title||day+' 日')+' · 迟到 '+lateDuration(late);
+  }
+  if(bar.title){
    bar.setAttribute('aria-label',bar.title);
    bar.setAttribute('role','img')
   }
@@ -328,7 +350,8 @@ function calendar(){
  const days=new Date(y,m,0).getDate();
  $('monthName').textContent=y+' 年 '+m+' 月';
  $('next').disabled=month>=state.key.slice(0,7);
- showStats(monthlyStats(month),days);
+ const report=monthlyStats(month);
+ showStats(report,days);
  const grid=$('calendar');grid.replaceChildren();
  const weeks=Math.ceil(((new Date(y,m-1,1).getDay()+6)%7+days)/7);
  grid.style.setProperty('--day-height',floor(291/weeks)-5+'px');
@@ -343,8 +366,14 @@ function calendar(){
     const [kind,label]=mark, marker=document.createElement('i');
     marker.className=kind;
     b.title=label+(s?' · '+time(s.start)+' – '+time(s.end)+(s.end>=1440?' 次日':''):'');
-    b.setAttribute('aria-label',k+' '+b.title);
     b.append(marker);
+    const late=report.lateByDay.get(i);
+    if(late){
+     const dot=document.createElement('i');
+     dot.className='late';b.append(dot);
+     b.title+=' · 迟到 '+lateDuration(late);
+    }
+    b.setAttribute('aria-label',k+' '+b.title);
    }
    b.onclick=()=>edit(k);grid.append(b);
  }
@@ -407,6 +436,8 @@ function editFeedback(){
   }else if(state.book.days[editDay]?.automatic&&start===state.book.days[editDay].start){
    detail+=' · 解锁打卡';
   }
+  const late=lateMinutes(start,rulesFor(editDay));
+  if(late)detail+=' · 迟到 '+lateDuration(late);
  }
  $('detail').textContent=detail;
 }

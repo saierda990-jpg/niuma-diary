@@ -83,7 +83,7 @@ extension RanchDiary {
                 try await check("$('edit').requestSubmit();true")
                 try await Task.sleep(for:.milliseconds(260))
                 try await check("state.book.days['2026-12-15'].end===1500 && state.book.days['2026-12-16'].start===570 && state.book.days['2026-12-16'].end===1170 && $('summaryAverage').textContent==='11h 00m' && $('summaryTotal').textContent==='22h 00m'")
-                try await check("$('summary').click();$('statsDialog').open && $('statsNight').textContent==='1 天' && $('statsEnd').textContent==='22:15' && $('statsExtra').textContent==='6 小时' && $('statsRate').textContent.startsWith('100%')")
+                try await check("$('summary').click();$('statsDialog').open && !$('statsNight') && !$('statsUnlock') && $('lateStats').hidden && $('statsEnd').textContent==='22:15' && $('statsExtra').textContent==='6 小时' && $('statsRate').textContent.startsWith('100%')")
                 try await check("$('closeStats').click();dayButton(15).click();$('z').value==='01:00'")
                 try await check("$('remove').click();$('yes').click();true")
                 try await Task.sleep(for:.milliseconds(240))
@@ -96,8 +96,33 @@ extension RanchDiary {
                    }
                    state.book.days['2026-11-30']={start:600,end:1500};
                    calendar();$('notice').hidden=true;
-                   monthlyStats(month).count===17 && monthlyStats('2026-11').total===810 && monthlyStats(month).overnight===2
+                   monthlyStats(month).count===17 && monthlyStats('2026-11').total===810 && monthlyStats(month).entries.filter(e=>e.end>=1440).length===2 && $('lateLegend').hidden
                 """)
+                try await check("""
+                   const fixed={...state.plan,flexible:false};
+                   window.fixtureDays=state.book.days;
+                   state.book.days={...fixtureDays,
+                    '2026-12-01':{start:600,end:1170,schedule:fixed},
+                    '2026-12-02':{start:633,end:1203,schedule:fixed},
+                    '2026-12-04':{start:612,end:1170,schedule:fixed},
+                    '2026-12-09':{start:633,end:1203,schedule:state.plan},
+                    '2026-12-14':{start:601,schedule:fixed},
+                    '2026-12-24':{start:605,schedule:fixed}};
+                   calendar();
+                   !$('lateLegend').hidden && !$('lateStats').hidden && !dayButton('01').querySelector('.late') &&
+                   !dayButton('09').querySelector('.late') && dayButton('02').title.includes('迟到 33 分钟') &&
+                   !!dayButton('02').querySelector('.met + .late') && !!dayButton('04').querySelector('.pending + .late') &&
+                   !!dayButton(14).querySelector('.missing + .late') && !!dayButton(24).querySelector('.pending + .late') &&
+                   $('lateDays').textContent==='4 天' && $('lateTotal').textContent==='51 分钟' &&
+                   $('dailyChart').querySelectorAll('[data-late]').length===4
+                """)
+                try await capture("fixedMonth")
+                try await check("$('summary').click();$('statsDialog').scrollHeight<=$('statsDialog').clientHeight")
+                try await capture("fixedStats")
+                try await check("$('closeStats').click();dayButton('02').click();$('detail').textContent.includes('迟到 33 分钟')")
+                try await check("$('a').value='1000';editFeedback();!$('detail').textContent.includes('迟到')")
+                try await check("$('cancel').click();state.book.days=fixtureDays;calendar();$('lateStats').hidden && $('lateLegend').hidden && !$('calendar').querySelector('.late')")
+                print("PASS fixed and flexible lateness, on time, incomplete days, late totals, editor and marker reset")
                 try await capture("monthly")
                 try await check("$('summary').click();$('statsDialog').scrollHeight<=$('statsDialog').clientHeight && $('dailyChart').children.length===31")
                 try await capture("stats")
@@ -149,10 +174,13 @@ extension RanchDiary {
                 try await check("$('planForm').requestSubmit();true")
                 try await Task.sleep(for:.milliseconds(220))
                 try await check("state.plan.flexible===false && state.earliest===1020 && $('end').textContent==='17:00' && dayMark(state.key,{start:577,end:1020},state.key)[0]==='pending' && dayMark(state.key,{start:540,end:1020},state.key)[0]==='met'")
+                try await check("select('month');!!dayButton(24).querySelector('.late') && $('lateDays').textContent==='1 天' && $('lateTotal').textContent==='37 分钟'")
+                try await check("select('settings');true")
                 print("PASS fixed schedule, live estimate and monthly net hours")
                 try await check("$('openPlan').click();$('resetPlan').click();$('planForm').requestSubmit();true")
                 try await Task.sleep(for:.milliseconds(220))
                 try await check("state.earliest===1147 && !$('planDialog').open")
+                try await check("select('month');$('lateStats').hidden && !dayButton(24).querySelector('.late')")
                 print("PASS custom company, automatic target, weather city and reset")
                 _ = try await web.evaluateJavaScript("select('today');$('punch').click(); $('yes').click();true")
                 try await Task.sleep(for:.milliseconds(300))
@@ -228,7 +256,7 @@ extension RanchDiary {
                 try await Task.sleep(for:.milliseconds(250))
                 let savedBook=try Ledger(dir.appendingPathComponent("records.json")).book
                 guard savedBook.days["2026-12-01"]?.end==1500 && savedBook.days["2026-12-16"]?.start==570 && savedBook.city?.name=="广州" else {exit(17)}
-                try await check("select('month');dayButton('01').querySelector('i.met')!==null && monthlyStats(month).overnight===1")
+                try await check("select('month');dayButton('01').querySelector('i.met')!==null && monthlyStats(month).entries.filter(e=>e.end>=1440).length===1")
                 try await check("select('settings');$('importData').click();true")
                 try await Task.sleep(for:.milliseconds(200))
                 try await check("$('importDialog').open && $('confirmImport').hidden && $('skipCount').textContent==='3 天'")

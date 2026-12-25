@@ -58,6 +58,11 @@ input:disabled{opacity:.4}
 #calendar button.now{box-shadow:inset 0 0 0 1px var(--teal)}
 #calendar button i,.legend i{display:inline-block;width:6px;height:6px;border-radius:50%}
 #calendar button i{position:absolute;bottom:4px;left:calc(50% - 3px)}
+i.late,#dailyChart i[data-late]::before{background:#c39aff}
+#calendar button i:first-of-type:not(:only-of-type){left:calc(50% - 8px)}
+#calendar button i.late{left:calc(50% + 2px)}
+#dailyChart i[data-late]{position:relative}
+#dailyChart i[data-late]::before{content:"";position:absolute;width:5px;height:5px;top:-8px;left:50%;transform:translateX(-50%);border-radius:50%}
 i.met{background:#5ce59a}
 i.missing{background:#ff7077}
 i.pending{background:var(--gold)}
