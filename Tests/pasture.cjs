@@ -3,7 +3,7 @@ const makePasture=require('../Resources/pasture.js');
 let seed=179;
 const make=()=>makePasture(()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296));
 const advance=(s,n)=>{for(let i=0;i<n;i++)s.step(.025)};
-for(const mode of ['idle','work','home','lunch']){
+for(const mode of ['work','home','lunch']){
  const herd=make();herd.setMode(mode);
  advance(herd,170);
  assert(herd.all.filter(a=>Math.abs(a.x-a.hx)>3).length>4);
@@ -27,7 +27,9 @@ for(const mode of ['idle','work','home','lunch']){
    advance(s,34);
    const expected=x<32&&direction<0||x>162&&direction>0?-direction:direction;
    assert((a.x-x)*expected>11,mode+' '+id+' '+a.x);
-   assert.equal(s.click(a.x,a.y-5),id);
+   // If the sheep crossed the pole, tap its visible flank.
+   const xTap=Math.abs(a.x-139)<4?a.x+(a.x<139?-5:5):a.x;
+   assert.equal(s.click(xTap,a.y-5),id);
   }
  }
 }
@@ -37,7 +39,7 @@ for(let i=0;i<18000;i++){
  advance(herd,1);
  for(const a of herd.all)assert(Number.isFinite(a.x+a.y+a.speed)&&a.x>=14&&a.x<=180&&a.y>=54&&a.y<=87);
 }
-console.log('PASS 64 directional clicks, moving hit targets and 450 seconds stress test');
+console.log('PASS 48 directional clicks, moving hit targets and 450 seconds stress test');
 
 // The black-eared pup rests in place and still responds to a click.
 {
@@ -66,7 +68,7 @@ console.log('PASS 64 directional clicks, moving hit targets and 450 seconds stre
 }
 
 // Sleeping animals stay inside even if clicked or interrupted mid-chase.
-for(const mode of ['idle','work','home','lunch']){
+for(const mode of ['work','home','lunch']){
  const s=make();s.setMode(mode);
  const dog=s.all[8];
  s.click(dog.x,dog.y-6);advance(s,18);
@@ -87,3 +89,37 @@ for(const mode of ['idle','work','home','lunch']){
  advance(s,240);assert(s.all.some(a=>a.speed>0));
 }
 console.log('PASS nine sheltered animals, wake and sleep, pasture restored');
+
+// The barn stays up until check-in. All nine can walk without crossing a post.
+{
+ const s=make(),out=s.all.map(a=>[a.x,a.y]);s.setSitter(true);
+ s.setMode('idle');assert(s.indoors);
+ const from=s.all.map(a=>a.x),moved=new Set();
+ for(let i=0;i<12000;i++){
+  if(i%180===0){const a=s.all[i/180%9];assert.equal(s.click(a.x,a.y-5),a.id)}
+  advance(s,1);
+  for(const a of s.all){
+   assert(a.x>=106&&a.x<=171&&a.y>=60&&a.y<=85);
+   if(Math.abs(a.x-from[a.id])>=5)moved.add(a.id);
+   for(const b of s.all)if(a!==b&&a.y===b.y)assert(Math.abs(a.x-b.x)>=20.99);
+  }
+ }
+ assert.equal(moved.size,9);
+ s.click(139,76);assert.equal(s.marmot.elapsed,null);
+ s.setMode('rest');assert(s.indoors&&s.all.every(a=>a.speed===0));
+ s.setMode('idle');advance(s,70);assert(s.all.some(a=>a.speed>0));
+ s.setMode('work');assert(!s.indoors);assert.deepEqual(s.all.map(a=>[a.x,a.y]),out);
+ s.setMode('rest');s.setMode('idle');s.setMode('lunch');assert(!s.indoors);
+ console.log('PASS moving barn, all nine walk, stay inside, resume after night and return to the field')
+}
+for(const mode of ['work','home','lunch']){
+ const s=make();s.setMode(mode);
+ assert.equal(s.click(139,76),'marmot');
+ assert(!s.all.some(a=>a.action==='flee'||a.action==='chase'));
+ advance(s,9);assert(s.marmot.elapsed>0&&s.marmot.elapsed<.34);
+ advance(s,20);assert(s.marmot.elapsed>.34);
+ advance(s,20);assert.equal(s.marmot.elapsed,null);
+ assert.equal(s.click(145,70),'marmot');
+ s.setMode('rest');assert.equal(s.marmot.elapsed,null);
+}
+console.log('PASS flag, pole, peek, sprint, exit and reset');

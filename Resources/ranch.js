@@ -140,6 +140,65 @@ function flag(){
  rect(1,-15,2,1,'#ffa776');
  g.restore()
 }
+// A visitor at the cup, separate from the herd and its hit targets.
+const burrowFace=[
+ '..kk.....kk..',
+ '.kookkkkkoak.',
+ '.khhaaaaahhk.',
+ '.koaaaaaaaok.',
+ 'koakaaaaakaok',
+ 'koakyabaykaok',
+ 'kobbwkkkwbbok',
+ '.kbbwwwvwbbk.',
+ '..koobwbokk..',
+ '...kbbbbbk...',
+ '..khobbbhok..',
+ '..kkoobbokk..',
+ '...kkkkkkk...'
+];
+const burrowRun=[
+ '.........kk....',
+ '........kookkk.',
+ '.......khaaaook',
+ '...kkkkkaakaaok',
+ '..kaaaaookabbbkk',
+ '.kaaaaaaobbbbwkk',
+ 'koaaaaooobbbbbk',
+ 'khoooohhbbbkkk.',
+ '.kkhbbbbkkk....',
+ '...kkkkkk......'
+];
+function groundhog(){
+ const age=pasture.marmot.elapsed;
+ if(age==null)return;
+ const coat={o:'#aa6135',a:'#d98a48',b:'#f6c68c',h:'#66352e',v:'#fff9d8',y:'#fff5d3'};
+ const pixels=(rows,x,y)=>{
+  for(const [j,row] of rows.entries())for(let i=0;i<row.length;i++){
+   const c=row[i];if(c!=='.')rect(x+i,y+j,1,1,coat[c]||colors[c])
+  }
+ };
+ g.save();
+ if(age<.34){
+  const rise=1-(1-Math.min(1,age/.16))**2;
+  oval(140,85,7,1,'#222337');
+  g.beginPath();g.rect(131,69,18,17);g.clip();
+  pixels(burrowFace,134,85-round(rise*12))
+ }else{
+  const p=(age-.34)/.81;
+  const x=round(141+66*p*(.7+.3*p)),y=round(85+5*Math.min(1,3*p));
+  const stage=floor(p*16)%4,hop=[0,1,2,1][stage],stride=[0,2,0,-2][stage];
+  oval(x,y,7,1,'#16234369');
+  g.translate(x,y-hop);
+  // A short dark tail, two alternating pairs of paws, and a cream muzzle.
+  line(-6,-5,-10,-7+hop,colors.k,3);line(-6,-4,-9,-6+hop,coat.h,1);
+  for(const [foot,dx] of [[-5,-stride],[2,stride]]){
+   line(foot,-3,foot+dx,-1,colors.k,2);rect(foot+dx,-1,3,2,colors.k)
+  }
+  pixels(burrowRun,-7,-11);
+  if(p<.85){rect(-12,hop,2,1,'#ffeaad');rect(-15,hop-2-stage,1,1,'#ffe7ab')}
+ }
+ g.restore()
+}
 function bake(){
  g=field.getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,194,96);
  seed=7834;
@@ -361,8 +420,11 @@ function barn(){
   rect(x+2,55,1,1,dark);rect(x+2,60,1,1,dark)
  }
  oval(136,87,56,6,'#151c368a');
+ // Raise the roof slightly for standing animals, keeping the same footprint.
+ const lift=mode==='idle'?6:0;
+ g.save();g.translate(0,-lift);
  // Open front, shaded plank wall and straw bedding.
- rect(89,48,99,41,dark);rect(92,52,93,32,'#482436');
+ rect(89,48,99,41+lift,dark);rect(92,52,93,32+lift,'#482436');
  for(let i=0;i<15;i++){
   const x=94+i*6;
   rect(x,52,5,15,i%2?'#793a36':'#894337');
@@ -370,19 +432,19 @@ function barn(){
   rect(x+3,56+i%5,1,4,'#68313a')
  }
  rect(92,52,93,3,'#371c32a6');
- rect(92,65,93,21,'#a65a37');rect(92,73,93,12,'#bb7039');
- rect(92,85,93,2,'#6e3534');
+ rect(92,65,93,21+lift,'#a65a37');rect(92,73,93,12+lift,'#bb7039');
+ rect(92,85+lift,93,2,'#6e3534');
  seed=123;
  for(let i=0;i<175;i++){
-  const x=93+floor(R()*89),y=65+floor(R()*21);
+  const x=93+floor(R()*89),y=65+floor(R()*(21+lift));
   rect(x,y,1+floor(R()*3),1,i%3?'#ed9d44':straw)
  }
  // Braced corner posts and hanging lanterns.
  for(const [x,dir] of [[89,1],[188,-1]]){
   g.save();g.translate(x,0);g.scale(dir,1);
   line(3,61,14,50,dark,4);line(3,60,13,50,grain,2);
-  rect(0,50,6,38,dark);rect(1,50,4,36,beam);rect(2,52,3,31,grain);rect(4,52,1,31,edge);
-  rect(0,82,6,3,dark);rect(2,83,2,1,'#83819c');
+  rect(0,50,6,38+lift,dark);rect(1,50,4,36+lift,beam);rect(2,52,3,31+lift,grain);rect(4,52,1,31+lift,edge);
+  rect(0,82+lift,6,3,dark);rect(2,83+lift,2,1,'#83819c');
   g.restore()
  }
  for(const x of [115,161]){
@@ -416,6 +478,7 @@ function barn(){
  oval(138,38,7,7,dark);oval(138,38,6,6,'#ffb557');oval(138,38,5,5,'#fff1a2');
  rect(137,32,2,13,beam);rect(132,37,13,2,beam);
  if(lit)light(138,38,13);
+ g.restore();
  // Tied hay bales beside the door.
  for(const [x,y] of [[74,69],[65,78],[79,78]]){
   tile(x,y,15,11,dark,2);tile(x+1,y+1,13,9,'#c27b39',1);
@@ -445,7 +508,7 @@ function animal(a){
  }else{
   g.save();g.translate(round(x),round(y));g.scale(facing,1)
  }
- const sheltered=mode==='rest';
+ const sheltered=pasture.indoors;
  const inSand=((x-32)/28)**2+((y-78)/7)**2<1;
  oval(0,0,nativePup?7:sheep||dog?8:10,1,sheltered?'#6a352dbb':wx.snow?'#688cb3b8':inSand?'#dba36f':'#215e49a8');
  rect(-6,1,12,1,sheltered?'#89412d':wx.snow?'#779ec0':inSand?'#b9855a':'#226950');
@@ -684,6 +747,45 @@ function precipitation(){
   }
  }
 }
+// Keep the paths continuous across a clock-in. Barn walls occlude the far group.
+function insects(){
+ if(wx.snow)return;
+ const dusk=Math.max(darkness,night?.8:0);
+ const outside=pasture.indoors;
+ const anchors=[[16,47],[36,55],[61,46],[72,61],[49,68],[15,68],[27,80],[57,80],[33,63],[69,37],[94,61],[118,52],[140,77],[165,51],[178,69]];
+ g.save();
+ if(dusk>.12){
+  const intensity=Math.min(1,dusk*1.6)*(rain?.6:1);
+  for(let i=0;i<(outside?10:anchors.length);i++){
+   const [cx,cy]=anchors[i],phase=i*2.39,u=t*(.65+.14*(i%4));
+   const x=round(cx+11*sin(u+phase)+3*sin(2.3*u-phase));
+   const y=round(cy+6*cos(1.27*u+phase)+2*sin(3.1*u+phase));
+   const pulse=.5+.5*sin(t*(1.65+.23*(i%5))+phase);
+   const glow=.18+.82*pulse*pulse;
+   g.globalAlpha=glow*intensity;
+   oval(x,y,4,3,'#cfff6515');oval(x,y,2,2,'#f0ff652d');
+   rect(x-1,y,3,1,'#efff7288');rect(x,y-1,1,3,'#e3ff7788');
+   g.globalAlpha=(.48+.52*pulse)*intensity;
+   rect(x,y,1,1,i%3?'#fffda5':'#d8ff9c');
+   if(i%3===0&&sin(t*16+phase)>.15){
+    rect(x-1,y-1,1,1,'#fffbd89c');rect(x+1,y-1,1,1,'#fffbd89c')
+   }
+  }
+ }
+ // Two small fluttering insects keep the empty side of the field alive by day.
+ if(outside&&!rain){
+  for(const i of [0,1]){
+   const u=t*(.74+i*.18)+i*3.2;
+   const x=round(24+i*33+15*sin(u)+4*sin(2.7*u)),y=round(50+i*15+8*sin(u*1.48)+2*cos(u*4));
+   const wing=sin(u*15)>.1?2:1;
+   const color=night?'#ffefb5':i?'#ffac4e':'#fff5c4';
+   g.globalAlpha=night?.68:1;
+   rect(x,y,1,2,'#443144');
+   rect(x-wing,y+1-wing,wing,wing,color);rect(x+1,y+1-wing,wing,wing,color)
+  }
+ }
+ g.restore()
+}
 function paint(){
  g.drawImage(sky,0,0);
  if(night){
@@ -726,7 +828,7 @@ function paint(){
  if(night||rain||wx.snow){rect(153,45,2,1,'#fff7bb');rect(159,46,2,1,'#ffdf85')}
  for(const p of pasture.dust)rect(p.x,p.y,p.life>.18?2:1,1,rain?'#a6dcec':wx.snow?'#ffffff':'#ffe1a2');
  const sorted=pasture.ordered();
- if(mode==='rest'){
+ if(pasture.indoors){
   precipitation();
   barn();
   for(const a of sorted)animal(a);
@@ -734,9 +836,10 @@ function paint(){
   for(const a of sorted)if(a.y<84)animal(a);
   flag();
   for(const a of sorted)if(a.y>=84)animal(a);
+  groundhog();
  }
- if(night&&!rain&&!wx.snow&&wx.cold<.5)for(let i=0;i<(mode==='rest'?5:12);i++)rect(i*17+sin(i+t)*5,65+17*cos(i+t*.47),1,1,'#fff798');
- if(mode!=='rest')precipitation();
+ insects();
+ if(!pasture.indoors)precipitation();
  composite()
 }
 new ResizeObserver(()=>{fitView();paint()}).observe(view);
@@ -758,10 +861,10 @@ view.onclick=e=>{
 
 return {
  show(next,animate,seconds,report,enabled,city,offset,food){
-  view.title=next==='rest'?'动物们在棚里睡觉，点一下会醒来':'点牛、马或羊让它走开，点牧羊犬赶群';
+  view.title=next==='rest'?'动物们在棚里睡觉，点一下会醒来':next==='idle'?'动物们正在棚里散步，上班打卡后去草地':'点动物互动，点旗杆叫出土拨鼠';
   mode=next;feeding=food;pasture.setMode(mode);
   atmosphere(seconds,report,enabled,city,offset);
-  view.setAttribute('aria-label','高尔夫牧场 · '+document.getElementById('weatherLabel').textContent+' · '+({idle:'散步中',work:'散步中',lunch:feeding?'小黑耳正在吃饭':'小黑耳在食盆旁午睡',home:'可以收工',rest:'动物们在牲口棚里睡觉'}[mode]));
+  view.setAttribute('aria-label','高尔夫牧场 · '+document.getElementById('weatherLabel').textContent+' · '+({idle:'动物们在牲口棚里散步',work:'散步中',lunch:feeding?'小黑耳正在吃饭':'小黑耳在食盆旁午睡',home:'可以收工',rest:'动物们在牲口棚里睡觉'}[mode]));
   if(moving!==animate){moving=animate;cancelAnimationFrame(frame);last=0;if(moving)frame=requestAnimationFrame(loop)}
   paint()
  }

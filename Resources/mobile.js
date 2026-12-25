@@ -50,7 +50,7 @@ if(location.protocol==='https:'){
    const ts=Date.now()/1000;
    const sky=saved.sky&&Math.abs(ts-saved.sky.current.time)<7200?saved.sky:null;
    render({...now,book:{days:s.days,weather:s.weather,auto:false},plan:s.plan,legacy:s.legacy,workdays:s.workdays,
-     timing:{from:0,to:0,delay:1},city:s.city,sky,version:'1.4.4',offset:-new Date().getTimezoneOffset()*60,
+     timing:{from:0,to:0,delay:1},city:s.city,sky,version:'1.4.5',offset:-new Date().getTimezoneOffset()*60,
      countdown,earliest,status,worked:row?netMinutes(row.start,row.end??now.minute,r):0,
      timestamp:ts,visible:!document.hidden,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches});
    if(!row)$('hint').textContent=s.workdays.includes(now.weekday)?'手机打卡后会自动保存':'今天休息，可手动记录加班';

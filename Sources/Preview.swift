@@ -68,6 +68,20 @@ extension RanchDiary {
                     let snap=try await web.takeSnapshot(configuration:nil)
                     try NSBitmapImageRep(data:snap.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:dir.appendingPathComponent(name+".png"))
                 }
+                try await check("""
+                resetPanel();select('today');
+                (()=>{
+                 const c=$('meadow'),r=c.getBoundingClientRect();
+                 if(c.getAttribute('aria-label').includes('牲口棚'))return false;
+                 render({...state,reduce:false,visible:true});
+                 c.dispatchEvent(new MouseEvent('click',{clientX:r.left+139*r.width/194,clientY:r.top+76*r.height/96}));
+                 return true
+                })()
+                """)
+                try await Task.sleep(for:.milliseconds(55))
+                try await capture("peek")
+                try await Task.sleep(for:.milliseconds(245))
+                try await capture("dash")
                 let dayPreview=sampleDate!
                 try await check("resetPanel();select('today');true")
                 sampleDate=Calendar.current.date(bySettingHour:19,minute:6,second:59,of:dayPreview)!
@@ -346,12 +360,14 @@ extension RanchDiary {
                 refresh()
                 _ = try await web.evaluateJavaScript("resetPanel();true")
                 try await Task.sleep(for:.milliseconds(380))
+                try await check("$('meadow').getAttribute('aria-label').includes('棚里散步')")
                 let empty=try await web.takeSnapshot(configuration:nil)
                 try NSBitmapImageRep(data:empty.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:dir.appendingPathComponent("empty.png"))
                 _ = try await web.evaluateJavaScript("$('punch').click();true")
                 try await Task.sleep(for:.milliseconds(320))
                 guard ledger.book.days[current.key]?.automatic==false else {exit(7)}
-                print("PASS manual check-in on new day")
+                try await check("!$('meadow').getAttribute('aria-label').includes('牲口棚')")
+                print("PASS barn before check-in, grass after automatic and manual check-in")
                 var sample=Book()
                 sample.days=["2026-12-01":Shift(start:600,end:1500,automatic:true,schedule:.standard),
                              "2026-12-02":Shift(start:540,end:1110),

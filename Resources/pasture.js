@@ -12,7 +12,50 @@ function makePasture(random=Math.random){
  // Back and front rows of the open-front barn. The pup sleeps between the lambs.
  const beds=[[103,68,1],[148,68,-1],[172,68,-1],[101,83,1],[125,68,1],
              [176,83,-1],[120,83,1],[157,83,-1],[139,83,1]];
- let chase=null, mood='idle', sitter=false;
+ // Leave room for heads and tails when the animals turn in the barn.
+ const aisles=[[3,4,5],[0,1,2],[6,8,7]];
+ const stalls=[];
+ for(const [row,ids] of aisles.entries()){
+  const gap=row===1?24:21;
+  for(const [i,id] of ids.entries())stalls[id]={
+   left:ids[i-1],right:ids[i+1],x:107+31*i,y:[60,74,85][row],gap
+  };
+ }
+ const sheltered=mode=>mode==='idle'||mode==='rest';
+ let chase=null, mood='work', sitter=false;
+ const marmot={elapsed:null};
+ function paceInside(a,direction=0){
+  const {left,right,gap}=stalls[a.id];
+  const l=all[left],r=all[right];
+  // Reserve each moving neighbor's path, not just its current position.
+  const lo=l?Math.max(l.x,l.tx)+gap:106,hi=r?Math.min(r.x,r.tx)-gap:171;
+  const sign=direction||(random()<.5?-1:1);
+  const target=sign>0?hi:lo,other=sign>0?lo:hi;
+  const end=Math.abs(target-a.x)<4?other:target;
+  if(Math.abs(end-a.x)<2){a.timer=.35;return}
+  a.tx=a.x+(end-a.x)*rand(.72,1);
+  a.facing=Math.sign(a.tx-a.x);
+  a.pace=direction?15:rand(4,7);
+  a.action=direction?'flee':'walk';
+ }
+ function walkInside(dt){
+  for(const a of all){
+   if(a.action==='wait'){
+    a.timer-=dt;
+    if(a.timer<=0)paceInside(a);
+    continue;
+   }
+   const dx=a.tx-a.x;
+   a.speed=Math.min(a.pace,a.speed+dt*36);
+   const travel=Math.min(Math.abs(dx),a.speed*dt);
+   a.x+=Math.sign(dx)*travel;
+   a.stride+=travel;
+   if(travel===Math.abs(dx)){
+    a.x=a.tx;stop(a);
+    a.timer=rand(.4,a===dog?3:1.9)
+   }
+  }
+ }
  function setSitter(on){
   if(sitter===on)return;
   sitter=on;
@@ -84,6 +127,10 @@ function makePasture(random=Math.random){
   }else{dog.tx=a.x;dog.ty=a.y;dog.pace=38}
  }
  function click(x,y){
+  if(!sheltered(mood)&&((Math.abs(x-139)<=3.5&&y>=66&&y<=86)||(x>=139&&x<=148&&y>=66&&y<=73))){
+   marmot.elapsed=0;
+   return 'marmot';
+  }
   const candidates=ordered().reverse();
   const hit=candidates.filter(a=>{
    const h=a.kind==='sheep'?11:a.kind==='horse'?18:15;
@@ -99,6 +146,11 @@ function makePasture(random=Math.random){
    hit.awake=1.6;
    return hit.id;
   }
+  if(mood==='idle'){
+   paceInside(hit,Math.sign(hit.x-x)||hit.facing);
+   if(hit===dog)for(const id of [6,7])paceInside(all[id],Math.sign(all[id].x-dog.x));
+   return hit.id;
+  }
   if(hit===dog){
    chase={time:0,seen:new Set(),pause:0};
    dog.alert=.48;choose();
@@ -108,6 +160,11 @@ function makePasture(random=Math.random){
   return hit.id;
  }
  function step(dt){
+  if(marmot.elapsed!=null){
+   marmot.elapsed+=dt;
+   if(marmot.elapsed>=1.15)marmot.elapsed=null;
+  }
+  if(mood==='idle'){walkInside(dt);return}
   if(mood==='rest'){
    for(const a of all)a.awake=Math.max(0,a.awake-dt);
    return;
@@ -169,17 +226,21 @@ function makePasture(random=Math.random){
  }
  function setMode(next){
   if(next===mood)return;
-  if(next==='rest'||mood==='rest'){
-   chase=null;dust.length=0;
+  if(sheltered(next)||sheltered(mood)){
+   chase=null;dust.length=0;marmot.elapsed=null;
    for(const a of all){
+    if(!sheltered(mood))a.outside=[a.x,a.y,a.facing];
     if(next==='rest'){
-     a.outside=[a.x,a.y,a.facing];
      [a.x,a.y,a.facing]=beds[a.id];
+    }else if(next==='idle'){
+     const slot=stalls[a.id];
+     a.x=slot.x+rand(-1,1);a.y=slot.y;a.facing=a.x>139?-1:1;
     }else{
      [a.x,a.y,a.facing]=a.outside;
      delete a.outside;
     }
-    stop(a);a.awake=a.alert=0;
+    stop(a);a.awake=a.alert=0;a.tx=a.x;a.ty=a.y;
+    if(next==='idle')a.timer=rand(0,1.2)
    }
   }
   if(next==='lunch'){
@@ -188,6 +249,6 @@ function makePasture(random=Math.random){
   }else if(mood==='lunch'&&dog.action==='wait')stop(dog);
   mood=next;
  }
- return {all,dust,ordered,click,step,setMode,setSitter};
+ return {all,dust,marmot,ordered,click,step,setMode,setSitter,get indoors(){return sheltered(mood)}};
 }
 if(typeof module!=='undefined')module.exports=makePasture;

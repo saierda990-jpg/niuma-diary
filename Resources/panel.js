@@ -12,7 +12,7 @@ function scene(){
  const row=state.book.days[state.key];
  const r=rulesFor(state.key);
  const lunch=r.lunch&&state.minute>=r.lunchFrom&&state.minute<r.lunchTo;
- const mode=row?.end!=null?'rest':lunch?'lunch':!row?'idle':state.status==='可以下班'?'home':'work';
+ const mode=!row?'idle':row.end!=null?'rest':lunch?'lunch':state.status==='可以下班'?'home':'work';
  const food=lunch&&state.minute-r.lunchFrom<min(15,Math.ceil((r.lunchTo-r.lunchFrom)/3));
  ranch.show(mode,state.visible&&page==='today'&&!state.reduce,state.timestamp,state.sky,state.book.weather!==false,state.city.name,state.offset,food);
 }
