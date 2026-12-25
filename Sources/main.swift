@@ -60,9 +60,8 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
         if !preview {
             item = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
             if let button=item.button {
-                button.image=NSImage(systemSymbolName:"clock.badge.checkmark",accessibilityDescription:"牛马日记")
-                button.imagePosition = .imageLeading
-                button.font = .monospacedDigitSystemFont(ofSize:NSFont.systemFontSize,weight:.regular)
+                button.imagePosition = .imageOnly
+                button.imageScaling = .scaleNone
                 button.target=self; button.action = #selector(clicked)
                 button.sendAction(on:[.leftMouseUp,.rightMouseUp])
             }
@@ -150,11 +149,39 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
     func message(_ text:String) {
         if let data=try? JSONEncoder().encode(text) { js("note("+String(decoding:data,as:UTF8.self)+")") }
     }
+    // Draw the same glyphs through complementary clips so the fill can cross a digit.
+    static func menuText(_ text:String, progress:Double) -> NSImage {
+        let font=NSFont.monospacedDigitSystemFont(ofSize:NSFont.systemFontSize,weight:.medium)
+        let label=text as NSString
+        let size=label.size(withAttributes:[.font:font])
+        let image=NSImage(size:NSSize(width:ceil(size.width),height:ceil(size.height)),flipped:false) { rect in
+            let dark=NSAppearance.currentDrawing().bestMatch(from:[.darkAqua,.aqua]) == .darkAqua
+            let blue=dark ? NSColor(srgbRed:0.28,green:0.73,blue:1,alpha:1)
+                          : NSColor(srgbRed:0,green:0.32,blue:0.79,alpha:1)
+            let (filled,rest)=rect.divided(atDistance:rect.width*progress,from:.minXEdge)
+            for (part,color) in [(rest,NSColor.labelColor),(filled,blue)] where !part.isEmpty {
+                NSGraphicsContext.saveGraphicsState()
+                NSBezierPath(rect:part).addClip()
+                label.draw(at:rect.origin,withAttributes:[.font:font,.foregroundColor:color])
+                NSGraphicsContext.restoreGraphicsState()
+            }
+            return true
+        }
+        image.accessibilityDescription=text
+        return image
+    }
+    func updateMenu(_ text:String, shift:Shift?, at now:Moment) {
+        guard let button=item?.button else {return}
+        let progress=problem.isEmpty && shift?.end==nil ? shift?.menuProgress(at:now) ?? 0 : 0
+        let title=problem.isEmpty ? (progress==1 ? "距下班 00:00:00" : text) : "保存失败"
+        button.image=Self.menuText(title,progress:progress)
+        button.setAccessibilityLabel("牛马日记 · "+(progress==1 ? "可下班" : title))
+    }
     func refresh() {
         let m=current, b=ledger.book, s=b.days[m.key]
         let status=s?.status(at:m.minute) ?? (b.skipped==m.key ? "今日休息":"未打卡")
         let countdown=s?.countdown(at:m)
-        item?.button?.title=" "+(problem.isEmpty ? (countdown ?? status):"保存失败")
+        updateMenu(countdown ?? status,shift:s,at:m)
         item?.button?.toolTip=problem.isEmpty ? "牛马日记 · "+status : problem
         guard ready else {return}
         let login = SMAppService.mainApp.status
@@ -193,7 +220,7 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
             // the entire WebView, reading settings or fetching weather each second.
             guard let shift=ledger.book.days[m.key],m.minute<shift.earliest,
                   let text=shift.countdown(at:m) else {return}
-            if problem.isEmpty { item?.button?.title=" "+text }
+            if problem.isEmpty { updateMenu(text,shift:shift,at:m) }
             if ready && isVisible, let data=try? JSONEncoder().encode(text) {
                 js("updateCountdown("+String(decoding:data,as:UTF8.self)+")")
             }
@@ -273,7 +300,7 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
             guard let raw=body["value"],let data=try? JSONSerialization.data(withJSONObject:raw),
                   let timing=try? JSONDecoder().decode(PersonalTiming.self,from:data),
                   timing.resolved(ledger.book.rules)==timing else {
-                js("personalError('请检查打卡时段和提醒时间。')");return
+                js("personalError('请检查填写的时间。')");return
             }
             if change({$0.personal=timing;$0.snooze=nil;return true}) {
                 js("personalSaved()")

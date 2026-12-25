@@ -16,6 +16,21 @@ extension RanchDiary {
                 try await Task.sleep(for:.milliseconds(250))
                 guard ledger.book.days[current.key]?.start==577 else {exit(4)}
                 print("PASS distributed test unlock, duplicate ignored")
+                let strip=NSImage(size:NSSize(width:450,height:58))
+                strip.lockFocus()
+                for (row,mode) in [NSAppearance.Name.darkAqua,.aqua].enumerated() {
+                    NSAppearance(named:mode)!.performAsCurrentDrawingAppearance {
+                        (row==0 ? NSColor(white:0.2,alpha:1) : NSColor(white:0.93,alpha:1)).setFill()
+                        let y=CGFloat(row*29)
+                        NSRect(x:0,y:y,width:450,height:29).fill()
+                        for (i,text) in ["距下班 05:24:28","距下班 02:00:00","距下班 00:00:00"].enumerated() {
+                            let img=Self.menuText(text,progress:[1-19468.0/28800,0.75,1][i])
+                            img.draw(at:NSPoint(x:CGFloat(i*150)+round((150-img.size.width)/2),y:y+round((29-img.size.height)/2)),from:.zero,operation:.sourceOver,fraction:1)
+                        }
+                    }
+                }
+                strip.unlockFocus()
+                try NSBitmapImageRep(data:strip.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:dir.appendingPathComponent("menu.png"))
                 let beforeCountdown=sampleDate!
                 sampleDate=beforeCountdown.addingTimeInterval(60)
                 tick()
@@ -137,7 +152,7 @@ extension RanchDiary {
                 try await Task.sleep(for:.milliseconds(170))
                 try await check("window.scrollTo(0,document.body.scrollHeight);innerHeight===530 && document.body.scrollHeight>innerHeight")
                 try await Task.sleep(for:.milliseconds(180))
-                try await check("window.scrollY>0 && $('quit').getBoundingClientRect().bottom<=innerHeight && document.querySelector('header').getBoundingClientRect().top>=0")
+                try await check("window.scrollY>0 && $('settings').lastElementChild.contains($('checkUpdate')) && $('checkUpdate').getBoundingClientRect().top>$('quit').getBoundingClientRect().bottom && $('checkUpdate').getBoundingClientRect().bottom<=innerHeight && document.querySelector('header').getBoundingClientRect().top>=0")
                 try await capture("small")
                 previewHeightLimit=nil
                 try await check("window.scrollTo(0,0);true")
@@ -145,13 +160,22 @@ extension RanchDiary {
                 try await Task.sleep(for:.milliseconds(180))
                 print("PASS compact display scroll, sticky tabs and adaptive height")
                 try await check("select('settings');!$('planForm').contains($('unlockFrom')) && !$('planForm').contains($('remind')) && $('autoHint').textContent.includes('09:30–10:30') && $('remindHint').textContent.includes('10:31')")
-                try await check("$('editWindow').click();$('followTime').checked && $('unlockTo').disabled && $('remind').value==='10:31'")
+                try await check("$('editWindow').click();$('personalDialog').open && !$('personalDialog').contains($('remind')) && !$('personalDialog').textContent.includes('提醒') && $('followTime').checked && $('unlockTo').disabled && $('personalHint').offsetHeight===0")
                 try await capture("personal")
-                try await check("$('followTime').click();$('unlockFrom').value='09:10';$('unlockTo').value='10:45';$('remind').value='10:30';readTiming();$('saveTiming').disabled")
-                try await check("$('remind').value='10:50';$('personalForm').requestSubmit();true")
+                try await check("$('followTime').click();$('unlockFrom').value='09:10';$('unlockTo').value='09:00';readTiming();$('saveTiming').disabled")
+                try await check("$('unlockTo').value='10:45';$('personalForm').requestSubmit();true")
                 try await Task.sleep(for:.milliseconds(220))
-                try await check("!$('personalDialog').open && state.timing.delay===5 && $('autoHint').textContent.includes('09:10–10:45') && state.plan.typical===600")
-                try await check("$('editReminder').click();$('resetTiming').click();$('personalForm').requestSubmit();true")
+                try await check("!$('personalDialog').open && state.timing.delay===1 && $('autoHint').textContent.includes('09:10–10:45') && state.plan.typical===600")
+                try await check("$('notice').hidden=true;$('editReminder').click();$('reminderDialog').open && !$('reminderDialog').contains($('unlockFrom')) && $('remind').value==='10:46' && $('reminderError').offsetHeight===0")
+                try await capture("reminder")
+                try await check("$('remind').value='10:45';readReminder();$('saveReminder').disabled")
+                try await check("$('remind').value='10:50';$('reminderForm').requestSubmit();true")
+                try await Task.sleep(for:.milliseconds(220))
+                try await check("!$('reminderDialog').open && state.timing.delay===5 && state.timing.from===550 && state.timing.to===645")
+                try await check("$('editWindow').click();$('resetTiming').click();$('personalForm').requestSubmit();true")
+                try await Task.sleep(for:.milliseconds(220))
+                try await check("state.timing.follow && state.timing.to===630 && state.timing.delay===5")
+                try await check("$('editReminder').click();$('resetReminder').click();$('reminderForm').requestSubmit();true")
                 try await Task.sleep(for:.milliseconds(220))
                 try await check("state.timing.follow && state.timing.to===630 && state.timing.delay===1")
                 try await check("openMissingCheckout('2026-12-24');$('editor').open && $('a').value==='09:37' && !$('z').value && document.activeElement===$('z')")

@@ -54,8 +54,8 @@
 <h3>牧场天气</h3><section>
 <div class="row weatherRow"><button id="openCity"><span id="cityName"></span> <b>切换 ›</b></button><small>Open-Meteo</small><input aria-label="实时天气" type="checkbox" id="weather"></div>
 </section>
-<div class="row updateRow"><span id="version"></span><button id="checkUpdate">检查更新</button></div>
 <div class="row dataActions"><button id="files" title="打开打卡记录文件夹">打卡数据</button><button id="importData">数据导入</button><button id="quit">退出牛马日记</button></div>
+<div class="row updateRow"><span id="version"></span><button id="checkUpdate">检查更新</button></div>
 </main>
 <dialog id="statsDialog" aria-labelledby="statsTitle">
 <div class="row"><h2 id="statsTitle"></h2><button id="closeStats" aria-label="关闭统计">×</button></div>
@@ -81,12 +81,18 @@
 <div class="row"><button id="dismissUpdate">关闭</button><button id="releases" class="primary">打开发布页 ↗</button></div></dialog>
 <dialog id="personalDialog" aria-labelledby="personalTitle">
 <form id="personalForm" novalidate>
-<h2 id="personalTitle">自动打卡与提醒</h2>
+<h2 id="personalTitle">自动打卡</h2>
 <label class="planRow"><span>跟随上班时间前后半小时</span><input type="checkbox" id="followTime"></label>
 <div class="planRow"><span>解锁自动打卡时段</span><input id="unlockFrom" aria-label="自动打卡开始"><span>至</span><input id="unlockTo" aria-label="自动打卡结束"></div>
-<div class="planRow"><span>缺上班卡时提醒</span><input id="remind" aria-label="缺上班卡提醒时间"></div>
 <p id="personalHint" aria-live="polite"></p>
 <div class="row"><button type="button" id="resetTiming">恢复默认</button><button type="button" id="closeTiming">取消</button><button id="saveTiming" class="primary">保存</button></div>
+</form></dialog>
+<dialog id="reminderDialog" aria-labelledby="reminderTitle">
+<form id="reminderForm" novalidate>
+<h2 id="reminderTitle">未打卡提醒</h2>
+<div class="planRow"><span>缺上班卡时提醒</span><input id="remind" aria-label="缺上班卡提醒时间"></div>
+<p id="reminderError" aria-live="polite"></p>
+<div class="row"><button type="button" id="resetReminder">恢复默认</button><button type="button" id="closeReminder">取消</button><button id="saveReminder" class="primary">保存</button></div>
 </form></dialog>
 <dialog id="planDialog" aria-labelledby="planTitle">
 <form id="planForm" novalidate>

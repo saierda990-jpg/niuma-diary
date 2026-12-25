@@ -150,68 +150,79 @@ $('resetPlan').onclick=()=>loadPlan(state.legacy);
 $('closePlan').onclick=()=>$('planDialog').close();
 $('planForm').onsubmit=e=>{e.preventDefault();const value=readPlan();if(value)send('schedule',{value})};
 function scheduleSaved(){$('planDialog').close();note('作息已保存，已完成的记录保持不变')}
-const personalFields=['unlockFrom','unlockTo','remind'];
-function defaultRange(){
- const r=state.plan,base=planStart(r);
- return [max(r.rollover,base-30),min(r.minimum-1,base+30)];
-}
-function setWindow(from,to,delay){
+function setWindow(from,to){
  $('unlockFrom').value=time(from);
  $('unlockTo').value=time(to);
- $('remind').value=time(min(state.plan.minimum,to+delay));
+}
+function timingError(text){
+ $('personalHint').textContent=text;
+ $('saveTiming').disabled=!!text;
+}
+function reminderError(text){
+ $('reminderError').textContent=text;
+ $('saveReminder').disabled=!!text;
 }
 function personalError(text){
- $('personalHint').textContent=text;
- $('personalHint').className='invalid';
- $('saveTiming').disabled=true;
+ if($('reminderDialog').open)reminderError(text);
+ else timingError(text);
 }
 function readTiming(){
- const [from,to,remind]=personalFields.map(k=>readClock($(k)));
+ const from=readClock($('unlockFrom')),to=readClock($('unlockTo'));
  const follow=$('followTime').checked;
  $('unlockFrom').disabled=$('unlockTo').disabled=follow;
- if(![from,to,remind].every(Number.isFinite))return personalError('请填写完整的时间，例如 09:30。');
+ if(![from,to].every(Number.isFinite))return timingError('请填写完整的时间，例如 09:30。');
  if(from<state.plan.rollover||from>to||to>=state.plan.minimum)
-  return personalError('请选择 '+time(state.plan.rollover)+' 至 '+time(state.plan.minimum-1)+' 之间的有效时段。');
- if(remind<=to||remind>state.plan.minimum)
-  return personalError('提醒时间须晚于自动打卡结束时间，且不晚于下班时间。');
- $('personalHint').className='';
- const next=state.book.weekdaysOnly?'下一工作日':'次日';
- $('personalHint').textContent='上班时间为 '+time(planStart(state.plan))+'，时段内首次解锁时打卡。\n'+time(remind)+' 还没打上班卡时提醒。漏打下班卡，'+next+'提醒。';
- $('saveTiming').disabled=false;
- return {follow,from,to,delay:remind-to};
+  return timingError('请选择 '+time(state.plan.rollover)+' 至 '+time(state.plan.minimum-1)+' 之间的有效时段。');
+ timingError('');
+ return {follow,from,to,delay:min(state.timing.delay,state.plan.minimum-to)};
+}
+function readReminder(){
+ const remind=readClock($('remind')),t=state.timing;
+ if(!Number.isFinite(remind))return reminderError('请填写完整的时间，例如 10:31。');
+ if(remind<=t.to||remind>state.plan.minimum)
+  return reminderError('请选择 '+time(t.to+1)+' 至 '+time(state.plan.minimum)+' 之间的提醒时间。');
+ reminderError('');
+ return {...t,delay:remind-t.to};
 }
 function defaultTiming(){
+ const r=state.plan,base=planStart(r);
  $('followTime').checked=true;
- setWindow(...defaultRange(),1);
+ setWindow(max(r.rollover,base-30),min(r.minimum-1,base+30));
  readTiming()
 }
-function openTiming(){
+$('editWindow').onclick=()=>{
  const t=state.timing;
  $('followTime').checked=t.follow;
- setWindow(t.from,t.to,t.delay);
+ setWindow(t.from,t.to);
  readTiming();
  $('personalDialog').showModal();
-}
-$('editWindow').onclick=openTiming;
-$('editReminder').onclick=()=>{openTiming();$('remind').focus()};
+};
+$('editReminder').onclick=()=>{
+ $('remind').value=time(state.timing.to+state.timing.delay);
+ readReminder();
+ $('reminderDialog').showModal();
+};
+$('resetReminder').onclick=()=>{$('remind').value=time(state.timing.to+1);readReminder()};
+$('closeReminder').onclick=()=>$('reminderDialog').close();
 $('resetTiming').onclick=defaultTiming;
 $('closeTiming').onclick=()=>$('personalDialog').close();
 $('followTime').onchange=()=>{
  if($('followTime').checked)defaultTiming();
  else {readTiming();$('unlockFrom').focus()}
 };
-for(const key of personalFields){
+for(const [key,validate] of [['unlockFrom',readTiming],['unlockTo',readTiming],['remind',readReminder]]){
  const f=$(key);f.type='text';f.inputMode='numeric';f.maxLength=5;f.autocomplete='off';
  f.onfocus=()=>f.select();
- f.oninput=()=>{
-  const end=readClock(f);
-  if(key==='unlockTo'&&Number.isFinite(end)&&f.value.length>=4)$('remind').value=time(min(state.plan.minimum,end+1));
-  readTiming()
- };
- f.onblur=()=>{const n=readClock(f);if(Number.isFinite(n))f.value=time(n);readTiming()};
+ f.oninput=validate;
+ f.onblur=()=>{const n=readClock(f);if(Number.isFinite(n))f.value=time(n);validate()};
 }
-$('personalForm').onsubmit=e=>{e.preventDefault();const value=readTiming();if(value)send('personal',{value})};
-function personalSaved(){$('personalDialog').close();note('个人打卡设置已保存')}
+for(const [form,read] of [['personalForm',readTiming],['reminderForm',readReminder]]){
+ $(form).onsubmit=e=>{e.preventDefault();const value=read();if(value)send('personal',{value})};
+}
+function personalSaved(){
+ for(const id of ['personalDialog','reminderDialog'])if($(id).open)$(id).close();
+ note('设置已保存')
+}
 function openMissingCheckout(day){
  resetPanel();select('month');month=day.slice(0,7);calendar();
  if(state.book.days[day]?.end==null)edit(day,true)

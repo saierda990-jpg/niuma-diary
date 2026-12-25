@@ -33,7 +33,7 @@ launch_diary() {
   /usr/bin/open -n "$dest_app" --args --show "$@"
 }
 
-print '牛马日记 1.3.5 · 正在检查安装包…'
+print '牛马日记 1.3.6 · 正在检查安装包…'
 osver=$(/usr/bin/sw_vers -productVersion)
 (( ${osver%%.*} >= 14 )) || fail '需要 macOS 14 或更高版本。'
 check_identity "$source_app" || fail '请先解压整个 ZIP，保持安装脚本和牛马日记.app 在同一个文件夹。'
@@ -82,4 +82,4 @@ if ! launch_diary "${launch_options[@]}"; then
 fi
 if (( existing )); then /bin/rm -rf "$previous"; fi
 print -r -- "已安装并请求启动 $dest_app"
-print '点菜单栏的时钟图标即可打开。打卡记录和个人设置保存在应用包外。'
+print '点菜单栏的打卡状态或倒计时即可打开。打卡记录和个人设置保存在应用包外。'

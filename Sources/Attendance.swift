@@ -56,6 +56,17 @@ struct Shift: Codable, Equatable {
         guard left>0 else { return "可下班" }
         return label+String(format:" %02d:%02d:%02d",left/3600,left/60%60,left%60)
     }
+    // The menu fills over the whole shift, even when the countdown switches stages.
+    func menuProgress(at now:Moment) -> Double {
+        let target=earliest
+        if now.minute>=target {return 1}
+        guard now.minute>=start else {return 0}
+        let r=rules,total=r.net(start,target)
+        guard total>0 else {return 0}
+        let paused=r.lunch && (r.lunchFrom..<r.lunchTo).contains(now.minute)
+        let elapsed=r.net(start,now.minute)*60+(paused ? 0 : now.second)
+        return Double(elapsed)/Double(total*60)
+    }
     func worked(at now:Int) -> Int { rules.net(start,end ?? now) }
     func status(at now:Int) -> String {
         if let end {return end < earliest ? "早退" : "已下班"}
