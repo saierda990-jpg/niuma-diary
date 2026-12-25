@@ -110,13 +110,12 @@ dialog .primary{height:34px;width:auto;font-size:14px;min-width:76px}
 :is(#planDialog,#personalDialog) input[type=checkbox]{margin-left:9px;padding:3px;border:none;background:#37586b;width:34px;border-radius:12px}
 :is(#planDialog,#personalDialog) input:checked{background:var(--teal)}
 :is(#planDialog,#personalDialog) label{height:32px}
-#flexHelp{color:var(--sub);margin:7px 0 0;font-size:12px}
 :is(#planDialog,#personalDialog) .planRow{min-height:46px;white-space:nowrap}
 .planRow{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
 .planRow>:first-child{margin-right:auto}
 .planRow span:not(:first-child){color:var(--sub);font-size:13px}
-#estimate{background:var(--bg);color:var(--teal);border-radius:10px;padding:10px 12px;font-size:13px;line-height:20px;min-height:60px;white-space:pre-line;margin-top:12px}
-#estimate.invalid{color:var(--gold)}
+#planError{color:var(--gold)}
+#planError:empty{display:none}
 #closePlan,#closeCity{margin-left:auto}
 #resetPlan{padding:0 4px;background:none;color:var(--sub)}
 #cityQuery{width:100%;font:14px system-ui;text-align:left;padding:9px}

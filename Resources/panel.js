@@ -116,17 +116,14 @@ function loadPlan(r){
  for(const key of fields)$(key).value=time(key==='typical'?planStart(r):r[key]);
  $('useLunch').checked=r.lunch;
  $('flexible').checked=r.flexible!==false;
- estimate();
+ readPlan();
 }
 function scheduleError(text){
- $('estimate').classList.add('invalid');
- $('estimate').textContent=text;
+ $('planError').textContent=text;
  $('commitPlan').disabled=true;
 }
-function estimate(){
+function readPlan(){
  const r={automatic:true,flexible:$('flexible').checked,lunch:$('useLunch').checked,rollover:state.plan.rollover};
- $('flexHelp').textContent=r.flexible?'按实际到岗时间算，早到早走，晚到晚走，午休不计工时。':'按设定的下班时间倒计时，月报按实际工时判断达标。';
- if(r.flexible&&!r.lunch)$('flexHelp').textContent='按实际到岗时间算，早到早走，晚到晚走。';
  $('lunchFrom').disabled=$('lunchTo').disabled=!r.lunch;
  for(const key of fields){
   const n=key.startsWith('lunch')&&!r.lunch?state.plan[key]:readClock($(key));
@@ -138,24 +135,20 @@ function estimate(){
  r.rollover=min(360,max(0,r.typical-30));
  r.hours=goalOf(r);
  if(r.hours<=0||earliestEnd(r.typical,r)>=1440+r.rollover)return scheduleError('请检查上下班时间和午休时段。');
- const actual=state.book.days[state.key];
- const start=actual&&actual.end==null?actual.start:r.typical;
- const end=earliestEnd(start,r);
- $('estimate').classList.remove('invalid');
- $('estimate').textContent='每日净工时 '+workLength(r.hours)+(r.lunch?'  ·  午休 '+workLength(r.lunchTo-r.lunchFrom):'  ·  不扣午休')+'\n'+(actual&&actual.end==null?'今天 ':'示例 ')+time(start)+' 上班，'+(r.flexible?'预计 ':'固定 ')+(end>=1440?'次日 ':'')+time(end)+' 下班';
+ $('planError').textContent='';
  $('commitPlan').disabled=false;
  return r;
 }
 for(const key of fields){
  const f=$(key);f.type='text';f.inputMode='numeric';f.maxLength=5;f.autocomplete='off';
  f.onfocus=()=>f.select();
- f.onblur=()=>{const n=readClock(f);if(Number.isFinite(n))f.value=time(n);estimate()};
+ f.onblur=()=>{const n=readClock(f);if(Number.isFinite(n))f.value=time(n);readPlan()};
 }
-$('planForm').oninput=estimate;
+$('planForm').oninput=readPlan;
 $('openPlan').onclick=()=>{loadPlan(state.plan);$('planDialog').showModal()};
 $('resetPlan').onclick=()=>loadPlan(state.legacy);
 $('closePlan').onclick=()=>$('planDialog').close();
-$('planForm').onsubmit=e=>{e.preventDefault();const value=estimate();if(value)send('schedule',{value})};
+$('planForm').onsubmit=e=>{e.preventDefault();const value=readPlan();if(value)send('schedule',{value})};
 function scheduleSaved(){$('planDialog').close();note('作息已保存，已完成的记录保持不变')}
 const personalFields=['unlockFrom','unlockTo','remind'];
 function defaultRange(){

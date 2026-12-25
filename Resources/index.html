@@ -93,9 +93,8 @@
 <h2 id="planTitle">公司作息</h2>
 <div class="planRow"><span>上下班时间</span><input id="typical" aria-label="上班时间"><span>至</span><input id="minimum" aria-label="下班时间"></div>
 <div class="planRow"><label>午休<input id="useLunch" type="checkbox"></label><input id="lunchFrom" aria-label="午休开始"><span>至</span><input id="lunchTo" aria-label="午休结束"></div>
-<label class="planRow"><span>弹性上下班</span><input type="checkbox" id="flexible" aria-describedby="flexHelp"></label>
-<p id="flexHelp"></p>
-<div id="estimate" aria-live="polite"></div>
+<label class="planRow"><span>弹性上下班</span><input type="checkbox" id="flexible"></label>
+<p id="planError" role="alert"></p>
 <div class="row"><button type="button" id="resetPlan">恢复默认</button><button type="button" id="closePlan">取消</button><button id="commitPlan" class="primary">保存作息</button></div>
 </form></dialog>
 <dialog id="cityDialog" aria-labelledby="cityTitle"><h2 id="cityTitle">天气城市</h2>
