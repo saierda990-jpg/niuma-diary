@@ -50,7 +50,7 @@
 <div class="row weatherRow"><button id="openCity"><span id="cityName"></span> <b>切换 ›</b></button><small>Open-Meteo</small><input aria-label="实时天气" type="checkbox" id="weather"></div>
 </section>
 <div class="row updateRow"><span id="version"></span><button id="checkUpdate">检查更新</button></div>
-<div class="row"><button id="files">打开记录文件夹</button><button id="quit">退出牛马日记</button></div>
+<div class="row dataActions"><button id="files" title="打开打卡记录文件夹">打卡数据</button><button id="importData">数据导入</button><button id="quit">退出牛马日记</button></div>
 </main>
 <dialog id="statsDialog" aria-labelledby="statsTitle">
 <div class="row"><h2 id="statsTitle"></h2><button id="closeStats" aria-label="关闭统计">×</button></div>
@@ -64,6 +64,13 @@
 <div class="statPair"><div>跨夜下班<b id="statsNight"></b></div><div>解锁打卡<b id="statsUnlock"></b></div></div>
 <div class="row statPeak">最长工作日<b id="statsPeak"></b></div>
 <p>仅统计上下班已打卡的日期，扣除午休。跨夜工时全部计入上班当天，超出目标的工时按天累加。</p>
+</dialog>
+<dialog id="importDialog" aria-labelledby="importTitle">
+<h2 id="importTitle">数据导入</h2>
+<p id="importRange"></p>
+<div id="importCounts"><span>新增记录<b id="addCount"></b></span><span>已有记录<b id="skipCount"></b></span><span>无效记录<b id="badCount"></b></span></div>
+<p id="importNote"></p>
+<div class="row"><button id="cancelImport">取消</button><button id="confirmImport" class="primary">确认导入</button></div>
 </dialog>
 <dialog id="updates"><h2>更新牛马日记</h2><p id="updateInfo" role="status"></p>
 <div class="row"><button id="dismissUpdate">关闭</button><button id="releases" class="primary">打开发布页 ↗</button></div></dialog>

@@ -16,6 +16,8 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
     let panel = NSPopover()
     var web: WKWebView!
     var ledger: Ledger!
+    var pendingImport:RecordImport?
+    var choosingRecords=false
     var cityQuery=0
     var lastStage=""
     private var firstInstall = CommandLine.arguments.contains("--first-install")
@@ -125,7 +127,7 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
         refresh()
     }
     func popoverDidShow(_ notification:Notification) { refresh() }
-    func popoverDidClose(_ notification:Notification) { refresh() }
+    func popoverDidClose(_ notification:Notification) { if !panel.isShown { pendingImport=nil };refresh() }
     func js(_ script:String) {
         web.evaluateJavaScript(script){ _,error in
             if let error { NSLog("牛马日记面板 %@",error.localizedDescription) }
@@ -312,6 +314,16 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
                     return true
                 }
             }
+            return
+        case "importData":
+            guard isVisible else {return}
+            Task { @MainActor in self.chooseRecords() }
+            return
+        case "confirmImport":
+            if isVisible { confirmImport() }
+            return
+        case "cancelImport":
+            pendingImport=nil
             return
         case "files":
             guard !preview else{return}

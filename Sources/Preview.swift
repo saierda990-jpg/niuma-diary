@@ -176,6 +176,31 @@ extension RanchDiary {
                 try await Task.sleep(for:.milliseconds(320))
                 guard ledger.book.days[current.key]?.automatic==false else {exit(7)}
                 print("PASS manual check-in on new day")
+                var sample=Book()
+                sample.days=["2026-12-01":Shift(start:600,end:1500,automatic:true,schedule:.standard),
+                             "2026-12-02":Shift(start:540,end:1110),
+                             "2026-12-16":Shift(start:480,end:1120),
+                             "2026-12-40":Shift(start:600,end:900)]
+                try JSONEncoder().encode(sample).write(to:dir.appendingPathComponent("sample.json"))
+                try await check("select('settings');$('files').textContent==='打卡数据' && $('importData').textContent==='数据导入' && $('files').offsetTop===$('importData').offsetTop && $('quit').getBoundingClientRect().right<=innerWidth")
+                try await check("$('importData').click();true")
+                try await Task.sleep(for:.milliseconds(200))
+                try await check("$('importDialog').open && $('addCount').textContent==='2 天' && $('skipCount').textContent==='1 天' && $('badCount').textContent==='1 天'")
+                try await capture("import")
+                try await check("$('cancelImport').click();true")
+                try await Task.sleep(for:.milliseconds(190))
+                guard ledger.book.days["2026-12-01"]==nil && pendingImport==nil else {exit(16)}
+                try await check("$('importData').click();true")
+                try await Task.sleep(for:.milliseconds(200))
+                try await check("$('confirmImport').click();true")
+                try await Task.sleep(for:.milliseconds(250))
+                let savedBook=try Ledger(dir.appendingPathComponent("records.json")).book
+                guard savedBook.days["2026-12-01"]?.end==1500 && savedBook.days["2026-12-16"]?.start==570 && savedBook.city?.name=="广州" else {exit(17)}
+                try await check("select('month');dayButton('01').querySelector('i.met')!==null && monthlyStats(month).overnight===1")
+                try await check("select('settings');$('importData').click();true")
+                try await Task.sleep(for:.milliseconds(200))
+                try await check("$('importDialog').open && $('confirmImport').hidden && $('skipCount').textContent==='3 天'")
+                print("PASS settings, import preview, cancel, merge, persistence, overnight stats and duplicate import")
                 print(dir.path)
                 exit(0)
             } catch {print(error);exit(1)}

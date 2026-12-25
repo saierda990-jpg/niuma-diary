@@ -368,7 +368,23 @@ $('cancel').onclick=()=>$('editor').close();
 $('editIn').onclick=()=>edit(state.key);
 $('editOut').onclick=()=>edit(state.key,true);
 
-for(const action of ['files','quit'])$(action).onclick=()=>send(action);
+function previewImport(count,duplicates,invalid,detail){
+ const hasRows=count+duplicates+invalid>0;
+ $('importCounts').hidden=!hasRows;
+ $('importRange').textContent=detail||(hasRows?'没有可新增的日期。':'文件中没有打卡记录。');
+ $('addCount').textContent=count+' 天';
+ $('skipCount').textContent=duplicates+' 天';
+ $('badCount').textContent=invalid+' 天';
+ $('importNote').hidden=!hasRows;
+ $('importNote').textContent=count?'导入前会备份已有数据。相同日期和无效记录会跳过，本机设置保持不变。':'已有日期和无效记录会跳过，本机数据未更改。';
+ $('confirmImport').hidden=!count;
+ $('cancelImport').textContent=count?'取消':'关闭';
+ if(!$('importDialog').open)$('importDialog').showModal()
+}
+$('cancelImport').onclick=()=>$('importDialog').close();
+$('importDialog').onclose=()=>send('cancelImport');
+$('confirmImport').onclick=()=>{send('confirmImport');$('importDialog').close()};
+for(const action of ['files','importData','quit'])$(action).onclick=()=>send(action);
 function success(text){
  if($('editor').open)$('editor').close();
  if(text)note(text);

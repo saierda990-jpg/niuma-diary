@@ -134,3 +134,37 @@ let nextEntry=yearEnd.days[janMorning.key]
 precondition(yearEnd.edit(dec31.key,600,1515,now:janMorning))
 precondition(yearEnd.days[janMorning.key]==nextEntry && nextEntry?.start==570)
 print("PASS 10:00 to 01:00, 13h30 net on Dec 31 only, Jan 1 independent")
+
+let root=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
+defer {try? FileManager.default.removeItem(at:root)}
+let incoming=root.appendingPathComponent("copy.json")
+let target=try Ledger(root.appendingPathComponent("records.json"))
+try target.update { b in b.auto=false;return b.arrive(first) }
+let originalData=try Data(contentsOf:target.location)
+var source=Book()
+source.days=["2026-12-21":Shift(start:600,end:1500,schedule:.standard),
+             "2026-12-22":Shift(start:550),
+             "2026-12-23":Shift(start:650,end:400),
+             first.key:Shift(start:500,end:790),
+             "2026-12-25":Shift(start:570),
+             "2026-02-30":Shift(start:540,end:1230),
+             "2026-11-10":Shift(start:Int.max,end:nil)]
+try JSONEncoder().encode(source).write(to:incoming)
+let imported=try RecordImport(files:[incoming],book:target.book,now:first)
+precondition(imported.additions.count==2 && imported.duplicates==1 && imported.invalid==4)
+let added=try target.importRecords(imported)
+let repeated=try target.importRecords(imported)
+precondition(added==2 && repeated==0 && !target.book.auto && target.book.days[first.key]?.start==570)
+let backups=try FileManager.default.contentsOfDirectory(at:root.appendingPathComponent("导入备份"),includingPropertiesForKeys:nil)
+let priorBytes=try Data(contentsOf:backups[0])
+precondition(backups.count==1 && priorBytes==originalData)
+let a=root.appendingPathComponent("arrivals.txt"),z=root.appendingPathComponent("departures.txt")
+try Data("2026-11-30 10:00:00\r\n2026-12-01 09:00".utf8).write(to:a)
+try Data("2026-12-01 01:00:00\n2026-12-01 18:30".utf8).write(to:z)
+let textImport=try RecordImport(files:[z,a],book:target.book,now:first)
+precondition(textImport.additions["2026-11-30"]?.end==1500 && textImport.additions["2026-12-01"]?.end==1110)
+try Data("invalid".utf8).write(to:incoming)
+precondition((try? RecordImport(files:[incoming],book:target.book,now:first))==nil)
+precondition((try? RecordImport(files:[a],book:target.book,now:first))==nil)
+print("PASS JSON and TXT import, invalid dates, duplicates, backup, settings and overnight split")
