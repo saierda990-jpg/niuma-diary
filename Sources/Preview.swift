@@ -70,9 +70,34 @@ extension RanchDiary {
                 try await Task.sleep(for:.milliseconds(220))
                 try await check("$('notice').hidden=true;!!dayButton(16).querySelector('i.met') && $('summary').textContent.includes('8h 30m')")
                 let reopened=try Ledger(dir.appendingPathComponent("records.json"))
-                guard reopened.book.days["2026-12-16"] == Shift(start:570,end:1170,automatic:false) else {exit(13)}
+                guard reopened.book.days["2026-12-16"] == Shift(start:570,end:1170,automatic:false,schedule:.standard) else {exit(13)}
                 try await capture("calendar")
                 try await check("month='2026-08';calendar();document.body.scrollHeight<=innerHeight && document.querySelector('.legend').getBoundingClientRect().bottom<=innerHeight && !$('copy') && !document.querySelector('.editTip')")
+                try await check("!$('summaryAverage').textContent.includes('NaN') && $('summaryAverage').textContent==='—' && !$('chartEmpty').hidden")
+                try await check("month=state.key.slice(0,7);calendar();dayButton(15).click();$('a').value='1000';$('z').value='0100';editFeedback();$('detail').textContent.includes('跨夜') && $('detail').textContent.includes('13 小时 30 分')")
+                try await check("$('edit').requestSubmit();true")
+                try await Task.sleep(for:.milliseconds(260))
+                try await check("state.book.days['2026-12-15'].end===1500 && state.book.days['2026-12-16'].start===570 && state.book.days['2026-12-16'].end===1170 && $('summaryAverage').textContent==='11h 00m' && $('summaryTotal').textContent==='22h 00m'")
+                try await check("$('summary').click();$('statsDialog').open && $('statsNight').textContent==='1 天' && $('statsEnd').textContent==='22:15' && $('statsExtra').textContent==='6 小时' && $('statsRate').textContent.startsWith('100%')")
+                try await check("$('closeStats').click();dayButton(15).click();$('z').value==='01:00'")
+                try await check("$('remove').click();$('yes').click();true")
+                try await Task.sleep(for:.milliseconds(240))
+                try await check("!state.book.days['2026-12-15'] && $('summaryAverage').textContent==='8h 30m'")
+                try await check("""
+                   window.realBook=state.book;state.book={...state.book,days:{...state.book.days}};
+                   for (const i of [1,2,3,4,7,8,9,10,11,14,15,17,18,21,22,23]) {
+                     let start=548+i*37%84, extra=i===10?325:i===21?315:i*43%144-32;
+                     state.book.days['2026-12-'+pad(i)]={start,end:start+570+extra,automatic:i%4!==0}
+                   }
+                   state.book.days['2026-11-30']={start:600,end:1500};
+                   calendar();$('notice').hidden=true;
+                   monthlyStats(month).count===17 && monthlyStats('2026-11').total===810 && monthlyStats(month).overnight===2
+                """)
+                try await capture("monthly")
+                try await check("$('summary').click();$('statsDialog').scrollHeight<=$('statsDialog').clientHeight && $('dailyChart').children.length===31")
+                try await capture("stats")
+                try await check("$('closeStats').click();state.book=window.realBook;calendar();true")
+                print("PASS monthly summary, missing days, overnight edit, following day, average, removal and month boundary")
                 try await check("month=state.key.slice(0,7);calendar();true")
                 print("PASS calendar colors, manual backfill, edits, six weeks and persistence")
                 try await check("select('settings');$('openCity').click();$('cityDialog').open")
@@ -80,12 +105,19 @@ extension RanchDiary {
                 try await check("$('cityList').children[1].click();true")
                 try await Task.sleep(for:.milliseconds(180))
                 try await check("state.city.name==='广州' && !$('cityDialog').open")
-                try await check("$('openPlan').click();$('calcMode').click();$('typical').value='09:00';$('minimum').value='17:00';$('lunchFrom').value='11:30';$('lunchTo').value='12:30';estimate().hours===420")
+                try await check("$('openPlan').click();$('typical').value='09:00';$('minimum').value='17:00';$('lunchFrom').value='11:30';$('lunchTo').value='12:30';estimate().hours===420")
+                try await check("!$('directMode') && !$('calcMode') && !$('rollover') && !$('late') && $('flexible').checked && $('planDialog').scrollWidth <= $('planDialog').clientWidth && $('estimate').textContent.includes('17:37')")
                 try await capture("automatic")
                 try await check("$('planForm').requestSubmit();true")
                 try await Task.sleep(for:.milliseconds(220))
                 try await check("state.plan.automatic && state.earliest===1057 && !$('planDialog').open && !!dayButton(16).querySelector('i.met')")
                 guard ledger.book.rules.goal==420 else {exit(14)}
+                try await check("$('openPlan').click();$('flexible').click();estimate().flexible===false && $('estimate').textContent.includes('17:00')")
+                try await capture("fixed")
+                try await check("$('planForm').requestSubmit();true")
+                try await Task.sleep(for:.milliseconds(220))
+                try await check("state.plan.flexible===false && state.earliest===1020 && $('end').textContent==='17:00' && dayMark(state.key,{start:577,end:1020},state.key)[0]==='pending' && dayMark(state.key,{start:540,end:1020},state.key)[0]==='met'")
+                print("PASS fixed schedule, live estimate and monthly net hours")
                 try await check("$('openPlan').click();$('resetPlan').click();$('planForm').requestSubmit();true")
                 try await Task.sleep(for:.milliseconds(220))
                 try await check("state.earliest===1147 && !$('planDialog').open")
@@ -114,6 +146,25 @@ extension RanchDiary {
                     if name=="lunch" {try await check("$('meadow').getAttribute('aria-label').includes('午睡')")}
                     try await capture(name)
                 }
+                // Deterministic weather fixtures go through the same native-to-WebKit
+                // path as the live forecast. Preview mode never contacts the service.
+                let cases:[(String,Int,Double,Double,Double,Double,String)] = [
+                    ("mild",0,22,6,0,4,"晴 22°"), ("hot",0,36,6,0,4,"晴 36°"),
+                    ("cool",3,14.4,88,0,20,"阴 14°"), ("fog",45,9,76,0,2,"雾 9°"),
+                    ("rain",65,19,98,1.6,25,"大雨 19°"), ("snow",75,-6,98,1,10,"大雪 -6°"),
+                    ("frost",0,-4,6,0,4,"晴 -4°"), ("storm",95,26,100,2,35,"雷雨 26°")
+                ]
+                for (name,code,temp,cover,mm,wind,label) in cases {
+                    let seconds=sampleDate!.timeIntervalSince1970
+                    weather=CityWeather(current:.init(time:seconds,weather_code:code,cloud_cover:cover,precipitation:mm,wind_speed_10m:wind,temperature_2m:temp),daily:.init(sunrise:[seconds-3*3600],sunset:[seconds+8*3600]))
+                    refresh()
+                    try await check("$('weatherLabel').textContent.endsWith('\(label)') && $('meadow').getAttribute('aria-label').includes('\(label)')")
+                    try await capture(name)
+                }
+                weather=nil
+                refresh()
+                try await check("!$('weatherLabel').textContent.includes('°')")
+                print("PASS hot, cool, rain, fog, snow, frost, storm, offline weather")
                 sampleDate=original
                 sampleDate=sampleDate!.addingTimeInterval(86400)
                 refresh()

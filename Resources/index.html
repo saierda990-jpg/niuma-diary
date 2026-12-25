@@ -23,7 +23,9 @@
 </main>
 <main id="month" hidden>
 <div class="row"><button id="prev" aria-label="上个月">‹</button><strong id="monthName"></strong><button id="next" aria-label="下个月">›</button></div>
-<div class="summary" id="summary"></div>
+<button class="summary" id="summary" aria-haspopup="dialog">
+<span><b id="summaryDays"></b>已完成</span><span><b id="summaryTotal"></b>累计工时</span><span><b id="summaryAverage"></b>日均工时</span><span class="moreStats">统计 ›</span>
+</button>
 <div id="calendar"></div>
 <div class="legend">
 <span><i class="met"></i>达标</span><span><i class="missing"></i>缺卡</span><span><i class="pending"></i>进行中或未达标</span>
@@ -50,18 +52,30 @@
 <div class="row updateRow"><span id="version"></span><button id="checkUpdate">检查更新</button></div>
 <div class="row"><button id="files">打开记录文件夹</button><button id="quit">退出牛马日记</button></div>
 </main>
+<dialog id="statsDialog" aria-labelledby="statsTitle">
+<div class="row"><h2 id="statsTitle"></h2><button id="closeStats" aria-label="关闭统计">×</button></div>
+<div class="statBox">
+<div class="statPair"><div>累计工时<strong id="statsTotal"></strong></div><div>日均工时<strong id="statsAverage"></strong></div></div>
+<div class="plot"><div id="dailyChart" aria-label="每日净工时"></div><span id="chartEmpty">本月暂无完整打卡记录</span></div>
+<div class="row axis"><span>1 日</span><span>每日净工时</span><span id="chartEnd"></span></div>
+</div>
+<div class="statPair"><div>平均上班<b id="statsStart"></b></div><div>平均下班<b id="statsEnd"></b></div></div>
+<div class="statPair"><div>达标率<b id="statsRate"></b></div><div>累计超出目标<b id="statsExtra"></b></div></div>
+<div class="statPair"><div>跨夜下班<b id="statsNight"></b></div><div>解锁打卡<b id="statsUnlock"></b></div></div>
+<div class="row statPeak">最长工作日<b id="statsPeak"></b></div>
+<p>仅统计上下班已打卡的日期，扣除午休。跨夜工时全部计入上班当天，超出目标的工时按天累加。</p>
+</dialog>
 <dialog id="updates"><h2>更新牛马日记</h2><p id="updateInfo" role="status"></p>
 <div class="row"><button id="dismissUpdate">关闭</button><button id="releases" class="primary">打开发布页 ↗</button></div></dialog>
 <dialog id="planDialog" aria-labelledby="planTitle">
 <form id="planForm" novalidate>
 <h2 id="planTitle">公司作息</h2>
-<div class="seg"><button type="button" id="directMode">直接填工时</button><button type="button" id="calcMode">按上下班推算</button></div>
-<div class="planRow"><span id="modeLabel">每日净工时</span><input id="hours" aria-label="每日净工时"><input id="typical" aria-label="通常上班时间" hidden><em id="unit">时 : 分</em><span id="until">至</span><input id="minimum" aria-label="公司下班时间"></div>
-<div class="planRow" id="minRow"><span>最早下班</span></div>
+<div class="planRow"><span>上下班时间</span><input id="typical" aria-label="上班时间"><span>至</span><input id="minimum" aria-label="下班时间"></div>
 <div class="planRow"><label>午休<input id="useLunch" type="checkbox"></label><input id="lunchFrom" aria-label="午休开始"><span>至</span><input id="lunchTo" aria-label="午休结束"></div>
-<div class="planRow"><span>解锁打卡时段</span><input id="unlockFrom" aria-label="自动打卡开始"><span>至</span><input id="unlockTo" aria-label="自动打卡结束"></div>
-<div class="planRow"><span>最迟上班</span><input id="late" aria-label="最迟上班"><span>缺卡提醒</span><input id="remind" aria-label="缺卡提醒"></div>
-<div class="planRow"><span>每天换日</span><input id="rollover" aria-label="换日时间"></div>
+<div class="planRow"><span>解锁电脑自动打卡时间段</span><input id="unlockFrom" aria-label="自动打卡开始"><span>至</span><input id="unlockTo" aria-label="自动打卡结束"></div>
+<div class="planRow"><span>缺卡提醒</span><input id="remind" aria-label="缺卡提醒"></div>
+<label class="planRow"><span>弹性上下班</span><input type="checkbox" id="flexible" aria-describedby="flexHelp"></label>
+<p id="flexHelp"></p>
 <div id="estimate" aria-live="polite"></div>
 <div class="row"><button type="button" id="resetPlan">恢复默认</button><button type="button" id="closePlan">取消</button><button id="commitPlan" class="primary">保存作息</button></div>
 </form></dialog>
@@ -81,5 +95,5 @@
 </form></dialog>
 <dialog id="confirm"><h2 id="question"></h2><p id="explain"></p><div class="row"><button id="no">取消</button><button id="yes" class="primary">确认</button></div></dialog>
 <div role="status" id="notice" hidden></div>
-<script src="pasture.js"></script><script src="ranch.js"></script><script src="panel.js"></script>
+<script src="pasture.js"></script><script src="weather.js"></script><script src="ranch.js"></script><script src="panel.js"></script>
 </body></html>

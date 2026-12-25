@@ -42,8 +42,8 @@ function render(s){
  const plan=rulesFor(s.key);renderPlan(s.plan);
  const {key,minute,book,worked,earliest,status}=s, shift=book.days[key], done=shift?.end!=null;
  $('date').textContent=Number(key.slice(5,7))+' 月 '+Number(key.slice(8))+' 日　星期'+'日一二三四五六'[s.weekday-1];
- $('status').textContent=(shift?.start>plan.late?'迟到 · ':'')+status;
- $('status').className=!shift||shift.start>plan.late||status==='早退'?'warn':'';
+ $('status').textContent=status;
+ $('status').className=!shift||status==='早退'?'warn':'';
  $('source').textContent=shift?.automatic?'· 解锁打卡':'';
  $('start').textContent=time(shift?.start);
  $('end').textContent=time(done?shift.end:earliest);
@@ -73,9 +73,10 @@ function netMinutes(start,end,r){
 }
 const goalOf=r=>r.automatic?netMinutes(r.typical,r.minimum,r):r.hours;
 function earliestEnd(start,r){
+ if(r.flexible===false)return r.minimum;
  let end=start+goalOf(r);
  if(r.lunch&&start<r.lunchTo&&end>r.lunchFrom)end+=r.lunchTo-max(r.lunchFrom,start);
- return max(end,r.minimum)
+ return r.flexible===true?end:max(end,r.minimum)
 }
 const workLength=n=>floor(n/60)+' 小时'+(n%60?' '+n%60+' 分':'');
 $('checkUpdate').onclick=()=>{
@@ -92,29 +93,26 @@ $('dismissUpdate').onclick=()=>$('updates').close();
 $('releases').onclick=()=>send('releases');
 function renderPlan(r){
  $('version').textContent='牛马日记  v'+state.version;
- $('planHeadline').textContent='每日 '+workLength(goalOf(r))+'  ·  最早 '+time(r.minimum)+' 下班';
- $('planSub').textContent='最迟 '+time(r.late)+' 上班  ·  '+(r.lunch?'午休 '+time(r.lunchFrom)+'–'+time(r.lunchTo):'不扣午休');
+ $('planHeadline').textContent=time(planStart(r))+'–'+time(r.minimum)+'  ·  '+(r.flexible===false?'固定上下班':'弹性上下班');
+ $('planSub').textContent='每日 '+workLength(goalOf(r))+'  ·  '+(r.lunch?'午休 '+time(r.lunchFrom)+'–'+time(r.lunchTo):'不扣午休');
  $('morningLabel').textContent='工作日 '+time(r.remind)+' 未打卡提醒';
  $('autoHint').textContent=time(r.unlockFrom)+'–'+time(r.unlockTo)+' 首次解锁时记录，保留已有打卡。';
  $('stages').disabled=!r.lunch;
  $('cityName').textContent=state.city.name+'天气';
 }
-const fields=['rollover','unlockFrom','unlockTo','late','remind','lunchFrom','lunchTo','hours','typical','minimum'];
-let autoHours=false;
-function modeChoice(auto){
- autoHours=auto;
- $('directMode').setAttribute('aria-pressed',String(!auto));
- $('calcMode').setAttribute('aria-pressed',String(auto));
- $('modeLabel').textContent=auto?'通常上下班':'每日净工时';
- $('hours').hidden=$('unit').hidden=$('minRow').hidden=auto;
- $('typical').hidden=$('until').hidden=!auto;
- (auto?$('until').parentElement:$('minRow')).append($('minimum'));
- estimate();
+const fields=['typical','minimum','unlockFrom','unlockTo','remind','lunchFrom','lunchTo'];
+// Recover the equivalent start for a v1.3.0 plan entered as net hours.
+function planStart(r){
+ if(r.automatic)return r.typical;
+ let start=r.minimum-r.hours;
+ if(r.lunch&&start<r.lunchTo)start-=r.lunchTo-r.lunchFrom;
+ return max(start,r.rollover);
 }
 function loadPlan(r){
- for(const key of fields)$(key).value=time(r[key]);
+ for(const key of fields)$(key).value=time(key==='typical'?planStart(r):r[key]);
  $('useLunch').checked=r.lunch;
- modeChoice(r.automatic);
+ $('flexible').checked=r.flexible!==false;
+ estimate();
 }
 function scheduleError(text){
  $('estimate').classList.add('invalid');
@@ -122,25 +120,27 @@ function scheduleError(text){
  $('commitPlan').disabled=true;
 }
 function estimate(){
- const r={automatic:autoHours,lunch:$('useLunch').checked};
+ const r={automatic:true,flexible:$('flexible').checked,lunch:$('useLunch').checked,rollover:state.plan.rollover};
+ $('flexHelp').textContent=r.flexible?'按实际到岗时间算，早到早走，晚到晚走，午休不计工时。':'按设定的下班时间倒计时，月报按实际工时判断达标。';
+ if(r.flexible&&!r.lunch)$('flexHelp').textContent='按实际到岗时间算，早到早走，晚到晚走。';
  $('lunchFrom').disabled=$('lunchTo').disabled=!r.lunch;
  for(const key of fields){
-  const skip=key==='hours'&&autoHours||key==='typical'&&!autoHours||key.startsWith('lunch')&&!r.lunch;
-  const n=skip?state.plan[key]:readClock($(key));
-  if(!Number.isFinite(n))return scheduleError('请用 24 小时制填写，例如 09:30。净工时 7 小时 30 分填 07:30。');
+  const n=key.startsWith('lunch')&&!r.lunch?state.plan[key]:readClock($(key));
+  if(!Number.isFinite(n))return scheduleError('请用 24 小时制填写，例如 09:30。');
   r[key]=n;
  }
- if(autoHours)r.hours=goalOf(r);
- else r.typical=min(r.minimum-1,max(r.rollover,r.typical));
- if(r.rollover>=720||r.unlockFrom<r.rollover||r.unlockFrom>r.unlockTo||r.unlockTo>=r.minimum)return scheduleError('换日须在中午前。请检查解锁时段，须在换日和下班之间。');
- if([r.late,r.remind,r.typical].some(n=>n<r.rollover||n>=r.minimum))return scheduleError('上班时间和缺卡提醒须在换日和下班之间。');
- if(r.lunch&&(r.lunchFrom<r.rollover||r.lunchFrom>=r.lunchTo||r.lunchTo>=r.minimum))return scheduleError('午休结束须晚于开始，且早于公司下班时间。');
- if(r.hours<=0||earliestEnd(r.unlockTo,r)>=1440+r.rollover)return scheduleError('每日工时应大于零，最晚解锁时也应能在换日前完成。');
+ if(r.typical>=r.minimum)return scheduleError('下班时间须晚于上班时间。');
+ if(r.unlockFrom>r.unlockTo||r.unlockTo>=r.minimum)return scheduleError('请检查自动打卡时间段，结束时间须早于下班时间。');
+ if(r.remind>=r.minimum)return scheduleError('缺卡提醒须早于下班时间。');
+ if(r.lunch&&(r.lunchFrom<r.typical||r.lunchFrom>=r.lunchTo||r.lunchTo>=r.minimum))return scheduleError('请把午休安排在上下班时间内，结束时间须晚于开始时间。');
+ r.rollover=min(r.rollover,r.typical,r.unlockFrom,r.remind);
+ r.hours=goalOf(r);
+ if(r.hours<=0||earliestEnd(r.unlockTo,r)>=1440+r.rollover)return scheduleError('请缩短工作时段或提前自动打卡结束时间。');
  const actual=state.book.days[state.key];
- const start=actual&&actual.end==null?actual.start:autoHours?r.typical:r.unlockFrom;
+ const start=actual&&actual.end==null?actual.start:r.typical;
  const end=earliestEnd(start,r);
  $('estimate').classList.remove('invalid');
- $('estimate').textContent='每日净工时 '+workLength(goalOf(r))+(r.lunch?'  ·  午休 '+workLength(r.lunchTo-r.lunchFrom):'  ·  不扣午休')+'\n'+(actual&&actual.end==null?'今天 ':'示例 ')+time(start)+' 上班，最早 '+(end>=1440?'次日 ':'')+time(end)+' 下班';
+ $('estimate').textContent='每日净工时 '+workLength(r.hours)+(r.lunch?'  ·  午休 '+workLength(r.lunchTo-r.lunchFrom):'  ·  不扣午休')+'\n'+(actual&&actual.end==null?'今天 ':'示例 ')+time(start)+' 上班，'+(r.flexible?'预计 ':'固定 ')+(end>=1440?'次日 ':'')+time(end)+' 下班';
  $('commitPlan').disabled=false;
  return r;
 }
@@ -150,8 +150,6 @@ for(const key of fields){
  f.onblur=()=>{const n=readClock(f);if(Number.isFinite(n))f.value=time(n);estimate()};
 }
 $('planForm').oninput=estimate;
-$('directMode').onclick=()=>modeChoice(false);
-$('calcMode').onclick=()=>modeChoice(true);
 $('openPlan').onclick=()=>{loadPlan(state.plan);$('planDialog').showModal()};
 $('resetPlan').onclick=()=>loadPlan(state.legacy);
 $('closePlan').onclick=()=>$('planDialog').close();
@@ -180,7 +178,7 @@ $('findCity').onsubmit=e=>{
 function citySaved(){$('cityDialog').close();note('天气城市已切换至'+state.city.name)}
 function stages(row,r){
  const box=$('stagesRow'),now=state.minute;
- const active=row&&row.end==null&&r.lunch&&row.start<r.lunchFrom;
+ const active=row&&row.end==null&&r.lunch&&row.start<r.lunchFrom&&state.earliest>r.lunchTo;
  box.hidden=!active;
  if(!active)return;
  const stops=[row.start,r.lunchFrom,r.lunchTo,state.earliest];
@@ -201,21 +199,74 @@ function dayMark(key,shift,today){
  return shift.end>=earliestEnd(shift.start,r)&&netMinutes(shift.start,shift.end,r)>=goalOf(r)
    ?['met','已达标']:['pending','未达标'];
 }
+// Records are keyed by the workday. Keep 01:00 as minute 1500 until display,
+// including when averaging 23:00 and 01:00 or crossing a month boundary.
+function monthlyStats(period){
+ const entries=[];
+ for(const [key,s] of Object.entries(state.book.days)){
+  if(!key.startsWith(period+'-')||key>state.key||s.end==null)continue;
+  const r=rulesFor(key);
+  const net=netMinutes(s.start,s.end,r),goal=goalOf(r);
+  entries.push({key,start:s.start,end:s.end,net,goal,automatic:s.automatic,met:dayMark(key,s,state.key)[0]==='met'});
+ }
+ const count=entries.length;
+ const sum=f=>entries.reduce((total,e)=>total+f(e),0);
+ const avg=f=>count?Math.round(sum(f)/count):null;
+ const longest=entries.reduce((best,e)=>!best||e.net>best.net?e:best,null);
+ return {entries,count,longest,total:sum(e=>e.net),average:avg(e=>e.net),
+  start:avg(e=>e.start),end:avg(e=>e.end),met:sum(e=>+e.met),
+  extra:sum(e=>max(0,e.net-e.goal)),overnight:sum(e=>+(e.end>=1440)),
+  automatic:sum(e=>e.automatic?1:0)};
+}
+const compactWork=n=>n==null?'—':floor(n/60)+'h '+pad(n%60)+'m';
+const clockWithDay=n=>n==null?'—':(n>=1440?'次日 ':'')+time(n);
+function showStats(report,days){
+ const {entries,count,longest,total,average,start,end,met,extra,overnight,automatic}=report;
+ $('summaryDays').textContent=count+' 天';
+ $('summaryTotal').textContent=compactWork(total);
+ $('summaryAverage').textContent=compactWork(average);
+ $('statsTitle').textContent=$('monthName').textContent+' · 工时统计';
+ $('statsTotal').textContent=workLength(total);
+ $('statsAverage').textContent=average==null?'—':workLength(average);
+ $('statsRate').textContent=count?Math.round(100*met/count)+'%  ·  '+met+'/'+count+' 天':'—';
+ $('statsExtra').textContent=count?workLength(extra):'—';
+ $('statsStart').textContent=clockWithDay(start);
+ $('statsEnd').textContent=clockWithDay(end);
+ $('statsNight').textContent=overnight+' 天';
+ $('statsUnlock').textContent=automatic+' 天';
+ $('statsPeak').textContent=longest?Number(longest.key.slice(-2))+' 日  ·  '+workLength(longest.net):'—';
+ const chart=$('dailyChart');
+ chart.replaceChildren();
+ const byDate=new Map(entries.map(e=>[Number(e.key.slice(-2)),e]));
+ for(let day=1;day<=days;day++){
+  const entry=byDate.get(day);
+  const bar=document.createElement('i');
+  if(entry){
+   bar.style.height=max(4,100*entry.net/max(1,longest.net))+'%';
+   bar.className=entry.met?'met':'pending';
+   bar.title=day+' 日 · '+workLength(entry.net)+' · '+(entry.met?'达标':'未达标');
+   bar.setAttribute('aria-label',bar.title);
+   bar.setAttribute('role','img')
+  }
+  chart.append(bar)
+ }
+ $('chartEnd').textContent=days+' 日';
+ $('chartEmpty').hidden=count!==0;
+}
+$('summary').onclick=()=>$('statsDialog').showModal();
+$('closeStats').onclick=()=>$('statsDialog').close();
 function calendar(){
  const [y,m]=month.split('-').map(Number);
- const rows=Object.entries(state.book.days).filter(([d])=>d.startsWith(month));
- const completed=rows.filter(([,s])=>s.end!=null);
- let total=0;
- for(const [key,s] of completed) total+=netMinutes(s.start,s.end,rulesFor(key));
+ const days=new Date(y,m,0).getDate();
  $('monthName').textContent=y+' 年 '+m+' 月';
  $('next').disabled=month>=state.key.slice(0,7);
- $('summary').innerHTML='<div><b>'+completed.length+' 天</b>已完成</div><div><b>'+floor(total/60)+'h '+pad(total%60)+'m</b>累计工时</div><div><b>'+rows.filter(([,s])=>s.automatic).length+' 次</b>解锁打卡</div>';
+ showStats(monthlyStats(month),days);
  const grid=$('calendar');grid.replaceChildren();
- const weeks=Math.ceil(((new Date(y,m-1,1).getDay()+6)%7+new Date(y,m,0).getDate())/7);
+ const weeks=Math.ceil(((new Date(y,m-1,1).getDay()+6)%7+days)/7);
  grid.style.setProperty('--day-height',floor(291/weeks)-5+'px');
  for(const c of '一二三四五六日'){const span=document.createElement('span');span.textContent=c;grid.append(span)}
  for(let i=0;i<(new Date(y,m-1,1).getDay()+6)%7;i++)grid.append(document.createElement('span'));
- for(let i=1;i<=new Date(y,m,0).getDate();i++){
+ for(let i=1;i<=days;i++){
    const k=month+'-'+pad(i),s=state.book.days[k],b=document.createElement('button');
    b.textContent=i;b.disabled=k>state.key;b.className=k===state.key?'now':'';
    b.dataset.date=k;
@@ -255,7 +306,7 @@ function edit(key,out=false){
  $('remove').hidden=!s;
  $('saveEdit').textContent=past&&s?.end==null?'完成补卡':'保存';
  const cutoff=rulesFor(key).rollover;
- $('timeHelp').textContent=(past?'填写上下班时间，支持输入 0930 或 09:30。\n':'下班时间可留空。')+(cutoff?'00:00–'+time(cutoff-1)+' 计入次日凌晨。':'');
+ $('timeHelp').textContent=(past?'填写上下班时间，支持输入 0930 或 09:30。\n':'下班时间可留空。')+(cutoff?'00:00–'+time(cutoff-1)+' 下班，工时仍计入所选日期。':'');
  editFeedback();
  $('editor').showModal();
  const field=$(out||s&&past&&s.end==null?'z':'a');
@@ -284,7 +335,7 @@ function editFeedback(){
   detail='最早下班 '+(target>=1440?'次日 ':'')+time(target);
   if(Number.isFinite(end)&&end>start){
    const mark=dayMark(editDay,{start,end},state.key);
-   detail='净工时 '+duration(netMinutes(start,end,rulesFor(editDay)))+' · '+mark[1];
+   detail=(end>=1440?'跨夜 · ':'')+'净工时 '+duration(netMinutes(start,end,rulesFor(editDay)))+' · '+mark[1];
   }else if(state.book.days[editDay]?.automatic&&start===state.book.days[editDay].start){
    detail+=' · 解锁打卡';
   }

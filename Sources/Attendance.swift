@@ -1,26 +1,30 @@
 import Foundation
 
 struct Schedule: Codable, Equatable {
-    var rollover=360, unlockFrom=570, unlockTo=645, late=600, remind=600
+    var rollover=360, unlockFrom=570, unlockTo=645, remind=600
     var lunch=true, lunchFrom=720, lunchTo=810
     var automatic=false, typical=540, minimum=1110, hours=480
+    // nil keeps the pre-1.3.1 minimum departure rule on historical shifts.
+    var flexible: Bool?
+    static let standard = Schedule(automatic:true,flexible:true)
     var goal: Int { automatic ? net(typical, minimum) : hours }
     func net(_ start:Int, _ stop:Int) -> Int {
         let pause = lunch ? max(0,min(stop,lunchTo)-max(start,lunchFrom)) : 0
         return max(0,stop-start-pause)
     }
     func departure(_ start:Int) -> Int {
+        if flexible == false { return minimum }
         var target = start+goal
         if lunch && start < lunchTo && target > lunchFrom {
             target += lunchTo-max(start,lunchFrom)
         }
-        return max(minimum,target)
+        return flexible == true ? target : max(minimum,target)
     }
     var valid: Bool {
         guard (0..<720).contains(rollover),
-              [unlockFrom,unlockTo,late,remind,typical,minimum,lunchFrom,lunchTo].allSatisfy({(0..<1440).contains($0)}),
+              [unlockFrom,unlockTo,remind,typical,minimum,lunchFrom,lunchTo].allSatisfy({(0..<1440).contains($0)}),
               rollover<=unlockFrom, unlockFrom<=unlockTo, unlockTo<minimum,
-              rollover<=late,late<minimum,rollover<=remind,remind<minimum,
+              rollover<=remind,remind<minimum,
               rollover<=typical,typical<minimum, (1..<1440).contains(hours),
               !lunch || (rollover<=lunchFrom && lunchFrom<lunchTo && lunchTo<minimum)
         else {return false}
@@ -39,7 +43,7 @@ struct Shift: Codable, Equatable {
         guard end == nil else { return nil }
         let r=rules
         var label="距下班",target=earliest
-        if r.lunch && now.minute < r.lunchTo {
+        if r.lunch && earliest > r.lunchTo && now.minute < r.lunchTo {
             if now.minute < r.lunchFrom { label="距午休";target=r.lunchFrom }
             else { label="午休剩余";target=r.lunchTo }
         }
@@ -93,7 +97,7 @@ struct Book: Codable {
     var schedule: Schedule?
     var city: City?
     var stages: Bool?
-    var rules: Schedule {schedule ?? Schedule()}
+    var rules: Schedule {schedule ?? .standard}
     mutating func apply(_ plan:Schedule, today:String) {
         // A nil snapshot on legacy records always means the original rules.
         schedule=plan
@@ -114,7 +118,7 @@ struct Book: Codable {
     }
     mutating func arrive(_ m: Moment, automatic: Bool = false) -> Bool {
         guard days[m.key] == nil else { return false }
-        days[m.key] = Shift(start:m.minute,automatic:automatic,schedule:schedule)
+        days[m.key] = Shift(start:m.minute,automatic:automatic,schedule:rules)
         return true
     }
     mutating func finish(_ m: Moment) -> Bool {
@@ -123,7 +127,7 @@ struct Book: Codable {
         return true
     }
     mutating func edit(_ key: String, _ start: Int, _ end: Int?, now: Moment) -> Bool {
-        let snapshot = days[key] == nil ? schedule : days[key]?.schedule
+        let snapshot = days[key] == nil ? rules : days[key]?.schedule
         let base=(snapshot ?? Schedule()).rollover
         let fmt = DateFormatter()
         fmt.locale = Locale(identifier:"en_US_POSIX")

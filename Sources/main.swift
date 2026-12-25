@@ -187,7 +187,7 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
         refresh()
         let b=ledger.book
         if let s=b.days[m.key] {
-            if !preview && b.stages==true && s.end==nil && s.rules.lunch &&
+            if !preview && b.stages==true && s.end==nil && s.rules.lunch && s.earliest>s.rules.lunchTo &&
                (m.minute==s.rules.lunchFrom || m.minute==s.rules.lunchTo) && lastStage != stamp {
                 lastStage=stamp
                 let pause=m.minute==s.rules.lunchFrom
