@@ -49,10 +49,13 @@ struct RecordImport {
             if book.days[key] != nil { duplicates+=1;continue }
             let r=row.rules
             guard key.count==10,let date=fmt.date(from:key),fmt.string(from:date)==key,key<=now.key,
-                  r.valid,(r.rollover..<(1440+r.rollover)).contains(row.start),
-                  row.end.map({$0>row.start && $0<1440+r.rollover}) ?? true,
-                  key<now.key || (row.end ?? row.start)<=now.minute
-            else { invalid+=1;continue }
+                  r.valid else {invalid+=1;continue}
+            if let start=row.start {
+                guard (r.rollover..<(1440+r.rollover)).contains(start),
+                      row.end.map({$0>start && $0<1440+r.rollover}) ?? true,
+                      key<now.key || (row.end ?? start)<=now.minute
+                else {invalid+=1;continue}
+            } else if row.leave==nil || row.end != nil {invalid+=1;continue}
             additions[key]=row
         }
     }

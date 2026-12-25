@@ -29,7 +29,7 @@
 <div class="row meter"><span id="worked"></span><span id="remaining"></span></div><div id="track"><div id="bar"></div></div>
 <div id="stagesRow" hidden><span><b></b><i></i></span><span><b></b><i></i></span><span><b></b><i></i></span></div>
 </div>
-<button class="primary" id="punch"></button>
+<div class="punchActions"><button class="primary" id="punch"></button><button id="leaveToday" aria-haspopup="dialog">请假</button></div>
 <div id="hint"></div>
 </main>
 <main id="month" hidden>
@@ -117,7 +117,7 @@
 <div class="statPair"><div>达标率<b id="statsRate"></b></div><div>累计超出目标<b id="statsExtra"></b></div></div>
 <div class="statPair" id="lateStats" hidden><div>迟到天数<b id="lateDays"></b></div><div>累计迟到时长<b id="lateTotal"></b></div></div>
 <div class="row statPeak">最长工作日<b id="statsPeak"></b></div>
-<p>工时按完整打卡记录计算，扣除午休，跨夜计入上班日。<span id="lateHint" hidden>紫点表示迟到，仅按固定作息的上班时间统计。</span></p>
+<p>工时按完整打卡记录计算，扣除午休，跨夜计入上班日。<span id="leaveStats"></span><span id="lateHint" hidden>紫点表示迟到，仅按固定作息的上班时间统计。</span></p>
 </dialog>
 <dialog id="importDialog" aria-labelledby="importTitle">
 <h2 id="importTitle">数据导入</h2>
@@ -170,8 +170,17 @@
 <div class="row"><button id="closeCity">取消</button></div></dialog>
 <dialog id="editor" aria-labelledby="editTitle"><form id="edit" novalidate>
 <h2 id="editTitle"></h2>
+<div id="leaveChoices" role="group" aria-label="请假时段">
+<button type="button" data-leave="">不请假</button>
+<button type="button" data-leave="morning">上午假</button>
+<button type="button" data-leave="afternoon">下午假</button>
+<button type="button" data-leave="full">全天假</button>
+</div>
+<p id="leaveHelp"></p>
+<div id="punchTimes">
 <label>上班时间<input id="a" required type="text" inputmode="numeric" autocomplete="off" placeholder="--:--" maxlength="5"></label>
 <label>下班时间<input id="z" type="text" inputmode="numeric" autocomplete="off" placeholder="--:--" maxlength="5"></label>
+</div>
 <p id="detail" aria-live="polite"></p>
 <p id="timeHelp"></p>
 <p id="validation" role="alert"></p>

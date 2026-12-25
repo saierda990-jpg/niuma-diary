@@ -14,6 +14,8 @@ struct PhoneChange: Codable {
     var key:String?
     var start:Int?, end:Int?
     var clearEnd:Bool?
+    var leave:Leave?
+    var clearLeave:Bool?
     var plan:Schedule?
     var workdays:[Int]?
 }
@@ -70,7 +72,7 @@ extension Book {
             guard let r=op.plan,r.valid,r.automatic,r.flexible != nil,
                   r.hours==r.goal, r.rollover==min(360,max(0,r.typical-30)),
                   !r.lunch || (r.lunchFrom>=r.typical && r.lunchTo<r.minimum) else{return false}
-            if let s=days[now.key],s.end==nil && !(r.rollover..<1440+r.rollover).contains(s.start) {return false}
+            if let s=days[now.key],let start=s.start,s.end==nil && !(r.rollover..<1440+r.rollover).contains(start) {return false}
             apply(r,today:now.key)
             return true
         }
@@ -87,10 +89,21 @@ extension Book {
             return true
         }
         let old=days[key], r=old?.rules ?? rules
+        let edited=(history.edits[key] ?? 0)>op.base
+        if op.action == .edit && op.start==nil {
+            guard op.end==nil,op.leave != nil || op.clearLeave==true else {return false}
+            if edited {return true}
+            var row=old ?? Shift(start:nil,schedule:r)
+            row.leave=op.leave
+            if row.start==nil && row.leave==nil {
+                days[key]=nil
+                sync?.deleted[key]=history.revision+1
+            } else {days[key]=row}
+            return true
+        }
         guard let start=op.start,(r.rollover..<1440+r.rollover).contains(start),
               op.end.map({$0>=start && $0<1440+r.rollover}) ?? true,
               key<now.key || (op.end ?? start)<=now.minute else {return false}
-        let edited=(history.edits[key] ?? 0)>op.base
         if op.action == .edit {
             // Explicit edits supersede punches. Keep a newer desktop correction
             // when both devices independently edited the same record.
@@ -99,13 +112,13 @@ extension Book {
             guard op.end.map({$0>start}) ?? true else{return false}
             let keep=old?.start==start && old?.automatic==true
             let finish=op.clearEnd==true ? nil : op.end ?? (old?.end).flatMap { $0>=start ? $0:nil }
-            days[key]=Shift(start:start,end:finish,automatic:keep,schedule:old==nil ? rules:old?.schedule)
+            days[key]=Shift(start:start,end:finish,automatic:keep,schedule:old==nil ? rules:old?.schedule,leave:op.clearLeave==true ? nil:op.leave ?? old?.leave)
             return true
         }
         guard (op.action == .finish)==(op.end != nil) else{return false}
         var row=old ?? Shift(start:start,schedule:rules)
-        if !edited && start<row.start {row.start=start; row.automatic=false}
-        if let end=op.end,end>=row.start,(!edited || row.end==nil) {
+        if row.start==nil || (!edited && start<(row.start ?? start)) {row.start=start; row.automatic=false}
+        if let end=op.end,let arrival=row.start,end>=arrival,(!edited || row.end==nil) {
             row.end=max(row.end ?? end,end)
         }
         days[key]=row

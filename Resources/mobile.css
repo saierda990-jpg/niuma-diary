@@ -64,7 +64,10 @@ html:not(.phone) #phoneConnect,html:not(.phone) #phoneStatus{display:none}
 .phone .stats{padding:16px 14px!important}
 .phone .times strong{font-size:27px}
 .phone #hint{color:var(--sub)}
-.phone #punch{height:50px;margin-top:4px}
+.phone .punchActions{margin-top:4px}
+.phone #punch,.phone #leaveToday{height:50px}
+.phone #editor .row button{padding-inline:8px}
+.phone #editor{padding-inline:16px}
 .phone button{touch-action:manipulation}
 @media(max-width:374px){
  .phone body{padding-inline:9px}

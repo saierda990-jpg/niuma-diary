@@ -65,6 +65,21 @@ if(!lab||!fs.existsSync(lab+'/test-pin'))throw Error('Start the isolated LAN tes
  await click('#editIn');await click('#remove');await click('#yes');
  await p.waitForFunction(()=>document.querySelector('#phoneStatus').classList.contains('online'));
  assert.equal(record(),undefined);
+ await ctx.setOffline(true);
+ await click('#leaveToday');await click('button[data-leave=full]');await shot('leave');await click('#saveEdit');
+ await p.waitForFunction(()=>state.book.days[state.key]?.leave==='full');
+ await p.reload();await p.locator('html.paired').waitFor();
+ assert.equal(await p.locator('#remaining').innerText(),'正常出勤');
+ await ctx.setOffline(false);await click('#phoneStatus');
+ await p.waitForFunction(()=>document.querySelector('#phoneStatus').classList.contains('online'));
+ assert.equal(record().leave,'full');assert.equal(record().start,undefined);
+ await click('#leaveToday');await click('button[data-leave=morning]');await click('#saveEdit');
+ await p.waitForFunction(()=>document.querySelector('#phoneStatus').classList.contains('online'));
+ assert.equal(record().leave,'morning');
+ await click('#leaveToday');await click('#leaveChoices button:first-child');await click('#saveEdit');
+ await p.waitForFunction(()=>document.querySelector('#phoneStatus').classList.contains('online'));
+ assert.equal(record(),undefined);
+ console.log('PASS offline leave, sync, switch to half-day and clear');
  assert.equal(errors.length,0);
  console.log('PASS offline reload, punch, reload, send, edit, remove, ledger checks');
  }finally{await browser.close()}

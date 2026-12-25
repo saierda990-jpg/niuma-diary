@@ -113,13 +113,18 @@ console.log('PASS nine sheltered animals, wake and sleep, pasture restored');
  console.log('PASS moving barn, all nine walk, stay inside, resume after night and return to the field')
 }
 for(const mode of ['work','home','lunch']){
- const s=make();s.setMode(mode);
+ let roll=.8;
+ const s=makePasture(()=>roll);s.setMode(mode);
+ assert.equal(s.click(145,70),'flag');assert(s.marmot.shake>0&&s.marmot.elapsed===null);
+ advance(s,22);assert.equal(s.marmot.shake,0);
+ roll=.1;
  assert.equal(s.click(139,76),'marmot');
  assert(!s.all.some(a=>a.action==='flee'||a.action==='chase'));
  advance(s,9);assert(s.marmot.elapsed>0&&s.marmot.elapsed<.34);
  advance(s,20);assert(s.marmot.elapsed>.34);
  advance(s,20);assert.equal(s.marmot.elapsed,null);
- assert.equal(s.click(145,70),'marmot');
+ assert.equal(s.click(145,70),'flag');assert.equal(s.marmot.elapsed,null);
+ advance(s,200);assert.equal(s.click(145,70),'marmot');
  s.setMode('rest');assert.equal(s.marmot.elapsed,null);
 }
 console.log('PASS flag, pole, peek, sprint, exit and reset');

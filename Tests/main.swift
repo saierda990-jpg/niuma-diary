@@ -325,3 +325,35 @@ let settings=try recovered.exchange(PhoneBatch(revision:remove.revision,changes:
     PhoneChange(seq:8,base:remove.revision,action:.schedule,plan:oldDefault)]),now:syncNow)!
 precondition(settings.workdays.count==5 && settings.plan.typical==600)
 print("PASS LAN offline merge, idempotent retry, manual precedence, tombstones, rollback, workdays and schedule")
+
+do {
+    let now=at("20:00:00"),key=now.key
+    var day=Book()
+    precondition(day.edit(key,nil,nil,now:now,leave:.full))
+    let full=day.days[key]!
+    precondition(full.fulfilled && full.start==nil && full.worked(at:1200)==0 && full.countdown(at:now)==nil)
+    precondition(!day.unlock(at("09:00:00")) && !day.arrive(now))
+    precondition(day.edit(key,nil,nil,now:now) && day.days[key]==nil)
+    precondition(day.edit(key,nil,nil,now:now,leave:.afternoon))
+    precondition(day.unlock(at("09:00:00")) && day.finish(at("11:59:00")))
+    precondition(!day.days[key]!.fulfilled && day.days[key]?.status(at:719)=="早退")
+    precondition(day.edit(key,540,720,now:now,leave:.afternoon) && day.days[key]!.fulfilled)
+    precondition(day.edit(key,810,1110,now:now,leave:.morning) && day.days[key]!.fulfilled)
+    precondition(day.edit(key,811,1170,now:now,leave:.morning) && !day.days[key]!.fulfilled)
+    let continuous=Schedule(lunch:false,automatic:true,typical:540,minimum:1020,flexible:true)
+    precondition(continuous.requiredPeriod(.morning)==780..<1020 && continuous.requiredPeriod(.afternoon)==540..<780)
+    let src=replicaDir.appendingPathComponent("leave.json")
+    let ledger=try Ledger(src)
+    try ledger.update{$0.sync=SyncHistory();return true}
+    let rev=ledger.book.sync!.revision
+    let snapshot=try ledger.exchange(PhoneBatch(revision:rev,changes:[
+        PhoneChange(seq:1,base:rev,action:.edit,key:"2026-12-22",leave:.full),
+        PhoneChange(seq:2,base:rev,action:.edit,key:key,leave:.morning),
+        PhoneChange(seq:3,base:rev,action:.arrive,key:key,start:810),
+        PhoneChange(seq:4,base:rev,action:.finish,key:key,start:810,end:1110)]),now:now)!
+    precondition(snapshot.days[key]?.fulfilled==true && snapshot.days[key]?.leave == .morning)
+    precondition(snapshot.days["2026-12-22"]?.fulfilled==true)
+    let imp=try RecordImport(files:[src],book:Book(),now:now)
+    precondition(imp.additions.count==2)
+    print("PASS leave coverage, early checkout, automatic punch, offline pairing and import")
+}

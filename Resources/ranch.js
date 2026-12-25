@@ -131,6 +131,8 @@ function puttingGreen(){
 function flag(){
  const wave=sin(t*(2.3+wind*.05)),x=139;
  g.save();g.translate(x,84);
+ const shake=pasture.marmot.shake;
+ if(shake>0)g.transform(1,0,.42*shake*sin(shake*30),1,0,0);
  rect(-1,-16,2,17,'#122339');rect(0,-15,1,15,'#f6ddad');
  for(let i=0;i<=6;i++){
   const j=round(wave*i*(.08+wind*.006)),r=round((6-i)*.37);
@@ -142,31 +144,24 @@ function flag(){
 }
 // A visitor at the cup, separate from the herd and its hit targets.
 const burrowFace=[
- '..kk.....kk..',
- '.kookkkkkoak.',
- '.khhaaaaahhk.',
- '.koaaaaaaaok.',
- 'koakaaaaakaok',
- 'koakyabaykaok',
- 'kobbwkkkwbbok',
- '.kbbwwwvwbbk.',
- '..koobwbokk..',
- '...kbbbbbk...',
- '..khobbbhok..',
- '..kkoobbokk..',
- '...kkkkkkk...'
+ '.kk...kk.',
+ 'kokkkkook',
+ 'koaaaaaok',
+ 'kakaaakak',
+ 'kbbbkbbbk',
+ '.kobwbok.',
+ '.khbbbhk.',
+ '..kbbbk..',
+ '..kkkkk..'
 ];
 const burrowRun=[
- '.........kk....',
- '........kookkk.',
- '.......khaaaook',
- '...kkkkkaakaaok',
- '..kaaaaookabbbkk',
- '.kaaaaaaobbbbwkk',
- 'koaaaaooobbbbbk',
- 'khoooohhbbbkkk.',
- '.kkhbbbbkkk....',
- '...kkkkkk......'
+ '......kk...',
+ '.....kaokk.',
+ '..kkkkaakk.',
+ '.kaaakakabk',
+ 'koaaaobbbbk',
+ 'khobbbbbkk.',
+ '.kkkkkkk...'
 ];
 function groundhog(){
  const age=pasture.marmot.elapsed;
@@ -180,21 +175,21 @@ function groundhog(){
  g.save();
  if(age<.34){
   const rise=1-(1-Math.min(1,age/.16))**2;
-  oval(140,85,7,1,'#222337');
+  oval(140,85,5,1,'#222337');
   g.beginPath();g.rect(131,69,18,17);g.clip();
-  pixels(burrowFace,134,85-round(rise*12))
+  pixels(burrowFace,136,85-round(rise*8))
  }else{
   const p=(age-.34)/.81;
   const x=round(141+66*p*(.7+.3*p)),y=round(85+5*Math.min(1,3*p));
-  const stage=floor(p*16)%4,hop=[0,1,2,1][stage],stride=[0,2,0,-2][stage];
-  oval(x,y,7,1,'#16234369');
+  const stage=floor(p*16)%4,hop=[0,1,2,1][stage],stride=[0,1,0,-1][stage];
+  oval(x,y,5,1,'#16234369');
   g.translate(x,y-hop);
   // A short dark tail, two alternating pairs of paws, and a cream muzzle.
-  line(-6,-5,-10,-7+hop,colors.k,3);line(-6,-4,-9,-6+hop,coat.h,1);
-  for(const [foot,dx] of [[-5,-stride],[2,stride]]){
-   line(foot,-3,foot+dx,-1,colors.k,2);rect(foot+dx,-1,3,2,colors.k)
+  line(-4,-4,-7,-5+hop,colors.k,2);rect(-6,-4+hop,2,1,coat.h);
+  for(const [foot,dx] of [[-3,-stride],[1,stride]]){
+   rect(foot+dx,-2,2,3,colors.k)
   }
-  pixels(burrowRun,-7,-11);
+  pixels(burrowRun,-5,-8);
   if(p<.85){rect(-12,hop,2,1,'#ffeaad');rect(-15,hop-2-stage,1,1,'#ffe7ab')}
  }
  g.restore()
@@ -250,7 +245,7 @@ function sprite(key,x,y,swap={}){
   }
  }
 }
-const pasture=makePasture();
+const pasture=makePasture(()=>Math.random());
 // Eight keyed contact poses. Offsets are horizontal motion and toe lift.
 // Even at full gallop the same two-pixel feet stay tucked under the body.
 const gaitFrames=[[0,0],[-1,0],[-1,0],[-1,1],[0,1],[1,1],[1,0],[1,0]];
@@ -861,7 +856,7 @@ view.onclick=e=>{
 
 return {
  show(next,animate,seconds,report,enabled,city,offset,food){
-  view.title=next==='rest'?'动物们在棚里睡觉，点一下会醒来':next==='idle'?'动物们正在棚里散步，上班打卡后去草地':'点动物互动，点旗杆叫出土拨鼠';
+  view.title=next==='rest'?'动物们在棚里睡觉，点一下会醒来':next==='idle'?'动物们正在棚里散步，上班打卡后去草地':'点动物互动，点旗杆有机会遇到土拨鼠';
   mode=next;feeding=food;pasture.setMode(mode);
   atmosphere(seconds,report,enabled,city,offset);
   view.setAttribute('aria-label','高尔夫牧场 · '+document.getElementById('weatherLabel').textContent+' · '+({idle:'动物们在牲口棚里散步',work:'散步中',lunch:feeding?'小黑耳正在吃饭':'小黑耳在食盆旁午睡',home:'可以收工',rest:'动物们在牲口棚里睡觉'}[mode]));

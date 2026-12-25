@@ -23,7 +23,7 @@ function makePasture(random=Math.random){
  }
  const sheltered=mode=>mode==='idle'||mode==='rest';
  let chase=null, mood='work', sitter=false;
- const marmot={elapsed:null};
+ const marmot={elapsed:null,cooldown:0,shake:0};
  function paceInside(a,direction=0){
   const {left,right,gap}=stalls[a.id];
   const l=all[left],r=all[right];
@@ -128,7 +128,11 @@ function makePasture(random=Math.random){
  }
  function click(x,y){
   if(!sheltered(mood)&&((Math.abs(x-139)<=3.5&&y>=66&&y<=86)||(x>=139&&x<=148&&y>=66&&y<=73))){
-   marmot.elapsed=0;
+   if(marmot.cooldown>0||random()>=.35){
+    marmot.shake=.5;
+    return 'flag';
+   }
+   marmot.shake=0;marmot.cooldown=6;marmot.elapsed=0;
    return 'marmot';
   }
   const candidates=ordered().reverse();
@@ -160,6 +164,8 @@ function makePasture(random=Math.random){
   return hit.id;
  }
  function step(dt){
+  marmot.shake=Math.max(0,marmot.shake-dt);
+  marmot.cooldown=Math.max(0,marmot.cooldown-dt);
   if(marmot.elapsed!=null){
    marmot.elapsed+=dt;
    if(marmot.elapsed>=1.15)marmot.elapsed=null;
@@ -227,7 +233,7 @@ function makePasture(random=Math.random){
  function setMode(next){
   if(next===mood)return;
   if(sheltered(next)||sheltered(mood)){
-   chase=null;dust.length=0;marmot.elapsed=null;
+   chase=null;dust.length=0;marmot.elapsed=null;marmot.shake=0;
    for(const a of all){
     if(!sheltered(mood))a.outside=[a.x,a.y,a.facing];
     if(next==='rest'){

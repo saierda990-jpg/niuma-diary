@@ -198,7 +198,7 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
         syncSky()
         let city=b.city ?? .shenzhen, date=sampleDate ?? Date()
         let offset=TimeZone(identifier:city.timezone)?.secondsFromGMT(for:date) ?? 28800
-        let state=PanelState(workdays:b.workingDays,version:Releases.current,timing:b.timing,plan:b.rules,legacy:Schedule(),city:city,offset:offset,timestamp:(sampleDate ?? Date()).timeIntervalSince1970,sky:b.weather == false ? nil : weather,key:m.key,minute:m.minute,weekday:m.weekday,countdown:countdown,book:b,worked:s?.worked(at:m.minute) ?? 0,earliest:s?.earliest,status:status,login:login == .enabled,approval:login == .requiresApproval,visible:isVisible,reduce:NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        let state=PanelState(workdays:b.workingDays,version:Releases.current,timing:b.timing,plan:b.rules,legacy:Schedule(),city:city,offset:offset,timestamp:(sampleDate ?? Date()).timeIntervalSince1970,sky:b.weather == false ? nil : weather,key:m.key,minute:m.minute,weekday:m.weekday,countdown:countdown,book:b,worked:s?.worked(at:m.minute) ?? 0,earliest:s?.leave == .full ? nil:s?.earliest,status:status,login:login == .enabled,approval:login == .requiresApproval,visible:isVisible,reduce:NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         if let data=try? JSONEncoder().encode(state) {
             js("render("+String(decoding:data,as:UTF8.self)+")")
         }
@@ -239,8 +239,8 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
         lastMinute=stamp
         refresh()
         let b=ledger.book
-        if let s=b.days[m.key] {
-            if !preview && b.stages==true && s.end==nil && s.rules.lunch && s.earliest>s.rules.lunchTo &&
+        if let s=b.days[m.key],s.active {
+            if !preview && b.stages==true && s.leave==nil && s.rules.lunch && s.earliest>s.rules.lunchTo &&
                (m.minute==s.rules.lunchFrom || m.minute==s.rules.lunchTo) && lastStage != stamp {
                 lastStage=stamp
                 let pause=m.minute==s.rules.lunchFrom
@@ -268,7 +268,7 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
             alert.addButton(withTitle:"补下班卡")
             alert.addButton(withTitle:"知道了")
             NSApp.activate(ignoringOtherApps:true)
-            if alert.runModal() == .alertFirstButtonReturn,let shift=ledger.book.days[day],shift.end==nil {
+            if alert.runModal() == .alertFirstButtonReturn,let shift=ledger.book.days[day],shift.active {
                 show()
                 if let encoded=try? JSONEncoder().encode(day) {
                     js("openMissingCheckout("+String(decoding:encoded,as:UTF8.self)+")")
@@ -343,8 +343,8 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
         case "arrive" where key==m.key: saved=change{$0.arrive(m)}
         case "finish" where key==m.key: saved=change{$0.finish(m)}
         case "edit":
-            guard let a=body["start"] as? Int else{return}
-            saved=change{$0.edit(key,a,body["end"] as? Int,now:m)}
+            let leave=(body["leave"] as? String).flatMap(Leave.init(rawValue:))
+            saved=change{$0.edit(key,body["start"] as? Int,body["end"] as? Int,now:m,leave:leave)}
         case "remove":
             saved=change{
                 guard $0.days.removeValue(forKey:key) != nil else{return false}
@@ -363,8 +363,8 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
                 js("scheduleError('请检查时间范围和每日工时')");return
             }
             let today=Moment(sampleDate ?? Date(),rollover:plan.rollover).key
-            if let active=ledger.book.days[m.key], active.end==nil,
-               (today != m.key || active.start<plan.rollover || active.start>=1440+plan.rollover) {
+            if let active=ledger.book.days[m.key], active.end==nil,let start=active.start,
+               (today != m.key || start<plan.rollover || start>=1440+plan.rollover) {
                 js("scheduleError('新换日时间会改变今天的打卡日期，请下班后再修改')");return
             }
             if change({$0.apply(plan,today:today);return true}) {

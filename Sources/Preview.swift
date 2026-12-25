@@ -73,15 +73,31 @@ extension RanchDiary {
                 (()=>{
                  const c=$('meadow'),r=c.getBoundingClientRect();
                  if(c.getAttribute('aria-label').includes('牲口棚'))return false;
-                 render({...state,reduce:false,visible:true});
-                 c.dispatchEvent(new MouseEvent('click',{clientX:r.left+139*r.width/194,clientY:r.top+76*r.height/96}));
+                 // Hidden preview windows may throttle animation frames. Step the actual loop deterministically.
+                 render({...state,visible:false});
+                 const random=Math.random,raf=window.requestAnimationFrame;
+                 let step;
+                 try{
+                  window.requestAnimationFrame=f=>{step=f;return 0};
+                  render({...state,reduce:false,visible:true});
+                  Math.random=()=>.1;
+                  c.dispatchEvent(new MouseEvent('click',{clientX:r.left+139*r.width/194,clientY:r.top+76*r.height/96}));
+                  for(const t of [100,200,300])step(t);
+                  window.dashPreview=()=>{
+                   try{
+                    window.requestAnimationFrame=f=>{step=f;return 0};
+                    for(const t of [400,500,600])step(t);
+                   }finally{window.requestAnimationFrame=raf}
+                  }
+                 }finally{Math.random=random;window.requestAnimationFrame=raf}
                  return true
                 })()
                 """)
                 try await Task.sleep(for:.milliseconds(55))
                 try await capture("peek")
-                try await Task.sleep(for:.milliseconds(245))
+                try await check("dashPreview();delete window.dashPreview;true")
                 try await capture("dash")
+                try await check("render({...state,visible:false});true")
                 let dayPreview=sampleDate!
                 try await check("resetPanel();select('today');true")
                 sampleDate=Calendar.current.date(bySettingHour:19,minute:6,second:59,of:dayPreview)!
@@ -393,6 +409,33 @@ extension RanchDiary {
                 try await Task.sleep(for:.milliseconds(200))
                 try await check("$('importDialog').open && $('confirmImport').hidden && $('skipCount').textContent==='3 天'")
                 print("PASS settings, import preview, cancel, merge, persistence, overnight stats and duplicate import")
+                change { $0.edit(current.key,540,nil,now:current) }
+                try await Task.sleep(for:.milliseconds(200))
+                try await check("resetPanel();$('notice').hidden=true;$('leaveToday').click();$('editor').open && $('leaveChoices').children.length===4")
+                try await check("$('leaveChoices').children[2].click();$('leaveHelp').textContent.includes('12:00') && $('editor').scrollWidth<=$('editor').clientWidth")
+                try await capture("leave")
+                try await check("$('edit').requestSubmit();true")
+                try await Task.sleep(for:.milliseconds(240))
+                try await check("!$('editor').open && state.book.days[state.key].leave==='afternoon' && state.earliest===720")
+                try await check("$('leaveToday').click();$('leaveChoices').children[3].click();$('edit').requestSubmit();true")
+                try await Task.sleep(for:.milliseconds(240))
+                try await check("$('notice').hidden=true;!$('editor').open && $('remaining').textContent==='正常出勤' && !$('stagesRow').offsetHeight && !state.countdown")
+                try await capture("full")
+                try await check("select('month');dayButton('07').click();$('leaveChoices').children[3].click();$('punchTimes').hidden && !$('a').value")
+                try await check("$('edit').requestSubmit();true")
+                try await Task.sleep(for:.milliseconds(240))
+                try await check("!!dayButton('07').querySelector('i.met') && state.book.days['2026-12-07'].start==null && monthlyStats(month).fullDays>=2")
+                try await check("dayButton('08').click();$('leaveChoices').children[2].click();$('a').value='0900';$('z').value='1159';editFeedback();$('detail').textContent.includes('未达标')")
+                try await check("$('z').value='1200';editFeedback();$('notice').hidden=true;$('detail').textContent.includes('已达标')")
+                try await capture("half")
+                try await check("$('edit').requestSubmit();true")
+                try await Task.sleep(for:.milliseconds(250))
+                try await check("$('notice').hidden=true;!!dayButton('08').querySelector('i.met') && dayButton('08').dataset.leave==='假'")
+                try await capture("leaveMonth")
+                try await check("dayButton('07').click();$('leaveChoices').children[0].click();$('edit').requestSubmit();true")
+                try await Task.sleep(for:.milliseconds(240))
+                try await check("!state.book.days['2026-12-07'] && !!dayButton('07').querySelector('i.missing')")
+                print("PASS leave today, half day boundaries, full day without punches, calendar, undo")
                 print(dir.path)
                 exit(0)
             } catch {print(error);exit(1)}

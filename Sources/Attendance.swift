@@ -37,18 +37,41 @@ struct Schedule: Codable, Equatable {
     }
 }
 
+enum Leave:String,Codable {
+    case morning, afternoon, full
+}
+
+extension Schedule {
+    // A half-day covers the other scheduled period, not half the net hours.
+    func requiredPeriod(_ leave:Leave) -> Range<Int> {
+        let split=arrival+(minimum-arrival)/2
+        if leave == .full {return arrival..<arrival}
+        let pause=lunch && lunchFrom>arrival && lunchTo<minimum
+        return leave == .morning ? (pause ? lunchTo:split)..<minimum : arrival..<(pause ? lunchFrom:split)
+    }
+}
+
 struct Shift: Codable, Equatable {
-    var start: Int
+    var start: Int?
     var end: Int?
     var automatic = false
     var schedule: Schedule?
+    var leave:Leave?
     var rules: Schedule { schedule ?? Schedule() }
-    var earliest: Int { rules.departure(start) }
+    var active:Bool { start != nil && end == nil && leave != .full }
+    var required:Range<Int>? {leave.map {rules.requiredPeriod($0)}}
+    var fulfilled:Bool {
+        if leave == .full {return true}
+        guard let start,let end else {return false}
+        if let required {return start<=required.lowerBound && end>=required.upperBound}
+        return end>=earliest && rules.net(start,end)>=rules.goal
+    }
+    var earliest: Int { required?.upperBound ?? rules.departure(start ?? rules.arrival) }
     func countdown(at now: Moment) -> String? {
-        guard end == nil else { return nil }
+        guard active else {return nil}
         let r=rules
         var label="距下班",target=earliest
-        if r.lunch && earliest > r.lunchTo && now.minute < r.lunchTo {
+        if leave == nil && r.lunch && earliest > r.lunchTo && now.minute < r.lunchTo {
             if now.minute < r.lunchFrom { label="距午休";target=r.lunchFrom }
             else { label="午休剩余";target=r.lunchTo }
         }
@@ -58,7 +81,12 @@ struct Shift: Codable, Equatable {
     }
     // The menu fills over the whole shift, even when the countdown switches stages.
     func menuProgress(at now:Moment) -> Double {
+        guard active,let start else {return 0}
         let target=earliest
+        if let required {
+            let seconds=max(0,min(now.minute,target)*60-max(start,required.lowerBound)*60+(now.minute<target ? now.second:0))
+            return min(1,Double(seconds)/Double(max(1,required.count*60)))
+        }
         if now.minute>=target {return 1}
         guard now.minute>=start else {return 0}
         let r=rules,total=r.net(start,target)
@@ -67,9 +95,17 @@ struct Shift: Codable, Equatable {
         let elapsed=r.net(start,now.minute)*60+(paused ? 0 : now.second)
         return Double(elapsed)/Double(total*60)
     }
-    func worked(at now:Int) -> Int { rules.net(start,end ?? now) }
+    func worked(at now:Int) -> Int {
+        guard let start,let stop=end ?? (active ? now:nil) else {return 0}
+        return rules.net(start,stop)
+    }
     func status(at now:Int) -> String {
-        if let end {return end < earliest ? "早退" : "已下班"}
+        if leave == .full {return "全天请假"}
+        if start == nil {return leave == .morning ? "上午请假":"下午请假"}
+        if let end {
+            if end < earliest {return "早退"}
+            return leave != nil && !fulfilled ? "未达标":"已下班"
+        }
         if now>=earliest {return "可以下班"}
         if rules.lunch && now>=rules.lunchFrom && now<rules.lunchTo {return "午休中"}
         return "工作中"
@@ -183,14 +219,14 @@ struct Book: Codable {
         // An explicit reminder uses local clock time, even before the shift rollover.
         // The original shift and any after-midnight checkout keep their workday key.
         let today=m.minute>=1440 ? Moment(date,rollover:0) : m
-        if skipped != today.key, workingDays.contains(today.weekday),
+        if days[today.key]?.leave != .full, skipped != today.key, workingDays.contains(today.weekday),
            today.minute >= (t.checkoutReminder ?? t.from),
            t.checkoutReminder != nil || today.minute<=rules.minimum,
            let day=missingCheckout(before:date) {
             return .departure(day)
         }
-        if skipped != m.key, workingDays.contains(m.weekday), days[m.key]==nil,
-           m.minute>=t.reminder, m.minute<=rules.minimum, morningShown != m.key,
+        if skipped != m.key, workingDays.contains(m.weekday), days[m.key]?.start==nil,
+           days[m.key]?.leave != .full, days[m.key]?.leave != .morning, m.minute>=t.reminder, m.minute<=rules.minimum, morningShown != m.key,
            (snooze ?? .distantPast)<=date {return .arrival}
         return nil
     }
@@ -200,7 +236,7 @@ struct Book: Codable {
         for n in 1...7 {
             guard let prior=Calendar.current.date(byAdding:.day,value:-n,to:date) else {continue}
             let previous=Moment(prior,rollover:0), key=previous.key
-            if let shift=days[key],shift.end==nil {
+            if let shift=days[key],shift.active {
                 return departureShown == key ? nil : key
             }
             if workingDays.contains(previous.weekday) {break}
@@ -217,33 +253,46 @@ struct Book: Codable {
     var snooze: Date?
     mutating func unlock(_ m: Moment) -> Bool {
         let window=timing
-        guard auto, (window.from...window.to).contains(m.minute), skipped != m.key,
+        guard days[m.key]?.leave != .morning, auto, (window.from...window.to).contains(m.minute), skipped != m.key,
               workingDays.contains(m.weekday) else { return false }
         return arrive(m, automatic: true)
     }
     mutating func arrive(_ m: Moment, automatic: Bool = false) -> Bool {
-        guard days[m.key] == nil else { return false }
-        days[m.key] = Shift(start:m.minute,automatic:automatic,schedule:rules)
+        let prior=days[m.key]
+        guard prior?.start == nil,prior?.leave != .full else {return false}
+        days[m.key] = Shift(start:m.minute,automatic:automatic,schedule:prior?.rules ?? rules,leave:prior?.leave)
         return true
     }
     mutating func finish(_ m: Moment) -> Bool {
-        guard let s = days[m.key], m.minute >= s.start else { return false }
+        guard let s = days[m.key], s.active,let start=s.start,m.minute >= start else { return false }
         days[m.key]?.end = m.minute
         return true
     }
-    mutating func edit(_ key: String, _ start: Int, _ end: Int?, now: Moment) -> Bool {
+    mutating func edit(_ key: String, _ start: Int?, _ end: Int?, now: Moment, leave:Leave?=nil) -> Bool {
         let snapshot = days[key] == nil ? rules : days[key]?.schedule
         let base=(snapshot ?? Schedule()).rollover
         let fmt = DateFormatter()
         fmt.locale = Locale(identifier:"en_US_POSIX")
         fmt.dateFormat = "yyyy-MM-dd"
-        guard let parsed = fmt.date(from:key), fmt.string(from:parsed) == key, key <= now.key,
-              (base..<(base+1440)).contains(start), (start..<(base+1440)).contains(end ?? start),
+        guard let parsed = fmt.date(from:key), fmt.string(from:parsed) == key, key <= now.key else {return false}
+        if start == nil {
+            guard end == nil, days[key]?.start == nil else {return false}
+            if let leave {
+                guard leave == .full || key == now.key else {return false}
+                days[key]=Shift(start:nil,schedule:snapshot,leave:leave)
+                sync?.markEdit(key)
+            }else{
+                guard days[key]?.leave != nil else {return false}
+                days[key]=nil
+            }
+            return true
+        }
+        guard let start,(base..<(base+1440)).contains(start), (start..<(base+1440)).contains(end ?? start),
               key != now.key || (end ?? start) <= now.minute else { return false }
-        guard key == now.key || end != nil, end.map({$0 > start}) ?? true else { return false }
+        guard key == now.key || end != nil || leave == .full, end.map({$0 > start}) ?? true else { return false }
         sync?.markEdit(key)
         let keep = days[key]?.start == start && days[key]?.automatic == true
-        days[key] = Shift(start:start,end:end,automatic:keep,schedule:snapshot)
+        days[key] = Shift(start:start,end:end,automatic:keep,schedule:snapshot,leave:leave)
         return true
     }
 }

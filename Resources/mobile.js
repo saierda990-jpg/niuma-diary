@@ -40,18 +40,19 @@ if(location.protocol==='https:'){
   function draw(force=false){
    if(!saved)return;
    const s=saved.data, now=moment(s.plan),row=s.days[now.key],r=row?(row.schedule??s.legacy):s.plan;
-   const earliest=row?earliestEnd(row.start,r):null, done=row?.end!=null;
-   const countdown=row&&!done?remaining(r,now,earliest):null;
+   const period=requiredPeriod(r,row?.leave),full=row?.leave==='full',active=row?.start!=null&&!full;
+   const earliest=full?null:period?.[1]??(active?earliestEnd(row.start,r):null),done=row?.end!=null;
+   const countdown=active&&!done?remaining(period?{...r,lunch:false}:r,now,earliest):null;
    const stamp=now.key+'-'+now.minute;
    if(!force&&clockStamp===stamp){if(countdown)updateCountdown(countdown);return}
    clockStamp=stamp;
-   const status=!row?(s.workdays.includes(now.weekday)?'未打卡':'今日休息'):done?(row.end<earliest?'早退':'已下班'):
+   const status=!row?(s.workdays.includes(now.weekday)?'未打卡':'今日休息'):!active?leaveName[row.leave]:done?(row.end<earliest?'早退':'已下班'):
       now.minute>=earliest?'可以下班':r.lunch&&now.minute>=r.lunchFrom&&now.minute<r.lunchTo?'午休中':'工作中';
    const ts=Date.now()/1000;
    const sky=saved.sky&&Math.abs(ts-saved.sky.current.time)<7200?saved.sky:null;
    render({...now,book:{days:s.days,weather:s.weather,auto:false},plan:s.plan,legacy:s.legacy,workdays:s.workdays,
-     timing:{from:0,to:0,delay:1},city:s.city,sky,version:'1.4.5',offset:-new Date().getTimezoneOffset()*60,
-     countdown,earliest,status,worked:row?netMinutes(row.start,row.end??now.minute,r):0,
+     timing:{from:0,to:0,delay:1},city:s.city,sky,version:'1.5.0',offset:-new Date().getTimezoneOffset()*60,
+     countdown,earliest,status,worked:row?.start!=null&&(active||done)?netMinutes(row.start,row.end??now.minute,r):0,
      timestamp:ts,visible:!document.hidden,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches});
    if(!row)$('hint').textContent=s.workdays.includes(now.weekday)?'手机打卡后会自动保存':'今天休息，可手动记录加班';
   }
@@ -66,21 +67,24 @@ if(location.protocol==='https:'){
    const old=s.days[key];
    switch(action){
     case 'arrive':
-     if(key!==now.key||old)return note('今天已有记录，请刷新');
+     if(key!==now.key||old?.start!=null||old?.leave==='full')return note('今天已有记录，请刷新');
      op.start=now.minute;
-     s.days[key]={start:op.start,schedule:s.plan,automatic:false};break;
+     s.days[key]={start:op.start,schedule:old?.schedule??s.plan,automatic:false,leave:old?.leave};break;
     case 'finish':
-     if(key!==now.key||!old||old.end!=null||now.minute<old.start)return note('请检查当前打卡时间');
+     if(key!==now.key||old?.start==null||old.leave==='full'||old.end!=null||now.minute<old.start)return note('请检查当前打卡时间');
      op.start=old.start;op.end=old.end=now.minute;break;
     case 'edit':
      op.start=args.start;op.end=args.end;op.clearEnd=old?.end!=null&&args.end==null;
-     s.days[key]={start:op.start,end:op.end,schedule:old?old.schedule:s.plan,automatic:!!old?.automatic&&old.start===op.start};break;
+     op.leave=args.leave;op.clearLeave=!args.leave;
+     if(op.start==null&&!op.leave)delete s.days[key];
+     else s.days[key]={start:op.start,end:op.end,leave:op.leave,schedule:old?old.schedule:s.plan,automatic:!!old?.automatic&&old.start===op.start};
+     break;
     case 'remove':delete s.days[key];break;
     case 'workdays':s.workdays=op.workdays=args.value;break;
     case 'schedule':{
      const active=s.days[now.key],plan=args.value;
      if(active&&active.end==null){
-      if(moment(plan).key!==now.key||active.start<plan.rollover)return scheduleError('请下班后再修改换日时间');
+      if(moment(plan).key!==now.key||active.start!=null&&active.start<plan.rollover)return scheduleError('请下班后再修改换日时间');
       active.schedule=plan;
      }
      op.plan=s.plan=plan;break;
@@ -122,7 +126,7 @@ if(location.protocol==='https:'){
       const manuallyEdited=new Set(body.changes.filter(op=>op.action==='edit').map(op=>op.key));
       const collisions=Array.from(manuallyEdited).filter(key=>{
        const a=saved.data.days[key],b=snapshot.days[key];
-       return a && (!b || a.start!==b.start || (a.end!=null && a.end!==b.end))
+       return a && (!b || (a.start??null)!==(b.start??null) || (a.leave??null)!==(b.leave??null) || (a.end!=null && a.end!==b.end))
       });
       persist({data:snapshot,seq:snapshot.acknowledged,queue:[],last:Date.now(),sky});
       showDiary();
