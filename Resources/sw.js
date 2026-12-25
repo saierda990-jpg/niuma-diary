@@ -1,6 +1,6 @@
 'use strict';
 // Cache the application shell only. Pairing and records never enter CacheStorage.
-const version='niuma-1.4.3-v1';
+const version='niuma-1.4.4-v1';
 const assets=['/','/app.webmanifest','/touch.png','/panel.css','/mobile.css','/panel.js','/mobile.js','/pasture.js','/ranch.js','/weather.js','/golf-course.png'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(version);

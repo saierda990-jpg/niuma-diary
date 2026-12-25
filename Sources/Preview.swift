@@ -303,6 +303,24 @@ extension RanchDiary {
                     if name=="meal" {try await check("$('meadow').getAttribute('aria-label').includes('吃饭') && state.countdown.includes('午休剩余')")}
                     if name=="lunch" {try await check("$('meadow').getAttribute('aria-label').includes('午睡')")}
                     try await capture(name)
+                    if name=="rest" {
+                        try await check("""
+                        $('hint').textContent==='今天辛苦了，明天见' &&
+                        farewell(6,[2,3,4,5,6,7])==='明天见' &&
+                        farewell(7,[2,3,4,5,6,7])==='下周见' &&
+                        farewell(1,weekOrder)==='明天见' &&
+                        farewell(3,[2,3,5,6])==='周四见' &&
+                        farewell(5,[5])==='下周见'
+                        """)
+                        try await check("""
+                        (()=>{const key='2026-12-25';
+                         render({...state,key,weekday:6,workdays:[2,3,4,5,6],book:{...state.book,days:{[key]:state.book.days[state.key]}}});
+                         return !$('hint').hidden && $('hint').textContent==='今天辛苦了，下周见'
+                        })()
+                        """)
+                        try await capture("friday")
+                        print("PASS next-workday farewell on Friday, single rest day, no rest and custom schedules")
+                    }
                 }
                 // Deterministic weather fixtures go through the same native-to-WebKit
                 // path as the live forecast. Preview mode never contacts the service.

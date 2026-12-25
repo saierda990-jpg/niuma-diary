@@ -341,6 +341,89 @@ function puppy(a,phase,asleep,blink,pose,eating){
  }
  g.restore()
 }
+// Draw on the pasture grid. The eaves shelter both rows from precipitation.
+function barn(){
+ const dark='#211b32',beam='#683441',grain='#ad5841',edge='#e9985b';
+ const snowy=wx.snow>.08,lit=night||rain||snowy;
+ const straw=snowy?'#fff6d5':'#ffcd67';
+ const light=(x,y,r)=>{
+  const glow=g.createRadialGradient(x,y,1,x,y,r);
+  glow.addColorStop(0,'#ffca596e');glow.addColorStop(1,'#ff812100');
+  rect(x-r,y-r,2*r,2*r,glow)
+ };
+ // A low timber fence behind the paddock.
+ const rail=night?'#73444a':'#b87347',cap=snowy?'#ecf6ff':night?'#ae7051':'#ffcb7d';
+ for(const y of [53,58]){
+  rect(10,y,81,4,dark);rect(11,y+1,80,2,rail);rect(11,y+1,80,1,cap)
+ }
+ for(let x=10;x<=88;x+=15){
+  tile(x,50,5,14,dark,1);rect(x+1,51,3,11,rail);rect(x+1,51,3,2,cap);rect(x+1,53,1,8,cap);
+  rect(x+2,55,1,1,dark);rect(x+2,60,1,1,dark)
+ }
+ oval(136,87,56,6,'#151c368a');
+ // Open front, shaded plank wall and straw bedding.
+ rect(89,48,99,41,dark);rect(92,52,93,32,'#482436');
+ for(let i=0;i<15;i++){
+  const x=94+i*6;
+  rect(x,52,5,15,i%2?'#793a36':'#894337');
+  rect(x,53,1,13,'#ad5640');
+  rect(x+3,56+i%5,1,4,'#68313a')
+ }
+ rect(92,52,93,3,'#371c32a6');
+ rect(92,65,93,21,'#a65a37');rect(92,73,93,12,'#bb7039');
+ rect(92,85,93,2,'#6e3534');
+ seed=123;
+ for(let i=0;i<175;i++){
+  const x=93+floor(R()*89),y=65+floor(R()*21);
+  rect(x,y,1+floor(R()*3),1,i%3?'#ed9d44':straw)
+ }
+ // Braced corner posts and hanging lanterns.
+ for(const [x,dir] of [[89,1],[188,-1]]){
+  g.save();g.translate(x,0);g.scale(dir,1);
+  line(3,61,14,50,dark,4);line(3,60,13,50,grain,2);
+  rect(0,50,6,38,dark);rect(1,50,4,36,beam);rect(2,52,3,31,grain);rect(4,52,1,31,edge);
+  rect(0,82,6,3,dark);rect(2,83,2,1,'#83819c');
+  g.restore()
+ }
+ for(const x of [115,161]){
+  rect(x,51,1,4,dark);tile(x-3,54,7,7,dark,1);
+  rect(x-2,55,5,4,'#ff9938');rect(x-1,55,3,4,'#fff4a8');
+  if(lit)light(x,57,12+round(sin(t*2+x)))
+ }
+ // Stepped terracotta roof, with alternating tile seams.
+ for(let row=0;row<22;row++){
+  const left=98-floor(row*.66),w=277-left*2;
+  rect(left,28+row,w,1,dark);
+  if(row<2||row===21)continue;
+  const y=28+row;
+  rect(left+2,y,w-4,1,[beam,'#b84237','#f07447','#db5038','#c43e34'][row%5]);
+  if(row%5>1)for(let x=left+6+floor(row/5)%2*5;x<277-left-2;x+=11)rect(x,y,1,1,'#a03738');
+  rect(left+2,y,2,1,'#ff9960');
+  if(snowy&&row<5)rect(left+1,y,w-2,1,row===4?'#b3cee5':'#fff9ed')
+ }
+ rect(84,49,109,3,dark);rect(86,49,105,1,'#ffad71');
+ rect(90,52,97,1,grain);
+ // A little hayloft with a warm, round, four-pane window.
+ for(let i=0;i<21;i++){
+  rect(138-i,24+i,1+2*i,1,beam);
+  if(i>3)rect(141-i,24+i,2*i-5,1,grain)
+ }
+ rect(119,44,39,5,beam);rect(120,44,37,3,grain);
+ for(const side of [-1,1]){
+  line(137,22,137+side*22,44,dark,4);
+  line(138,23,138+side*22,45,snowy?'#fff6ed':'#ffc079',2)
+ }
+ oval(138,38,7,7,dark);oval(138,38,6,6,'#ffb557');oval(138,38,5,5,'#fff1a2');
+ rect(137,32,2,13,beam);rect(132,37,13,2,beam);
+ if(lit)light(138,38,13);
+ // Tied hay bales beside the door.
+ for(const [x,y] of [[74,69],[65,78],[79,78]]){
+  tile(x,y,15,11,dark,2);tile(x+1,y+1,13,9,'#c27b39',1);
+  rect(x+1,y+2,13,4,'#f7b948');rect(x+2,y+1,11,2,straw);
+  for(const dx of [4,10]){rect(x+dx,y+1,1,9,beam);rect(x+dx+1,y+2,1,6,'#95552d')}
+  rect(x+6,y+7,3,1,'#f8ad3e')
+ }
+}
 function animal(a){
  const {kind,x,y,facing,id}=a;
  const eat=mode==='lunch',atBowl=eat&&kind==='dog'&&a.action==='wait';
@@ -350,7 +433,8 @@ function animal(a){
  const walk=a.speed>0;
  const pose=hoofPose(floor(a.stride*4/PI),walk,a.speed>14);
  const graze=!dog&&!asleep&&!walk&&(eat||(!horse&&sin(phase*.77)>.92));
- const head=graze?(horse?5:sheep?2:4)+round(sin(phase*4)):0;
+ const breath=asleep&&mode==='rest'&&moving&&sin(phase*1.65)>.66?-1:0;
+ const head=graze?(horse?5:sheep?2:4)+round(sin(phase*4)):breath;
  const blink=asleep||moving&&phase%6>5.85;
  const swap=id===1?{m:'#aa5538',d:'#934533'}:id===4?{w:'#e1e3f6',b:'#9aa9ce'}:{};
  const nativePup=dog;
@@ -361,19 +445,21 @@ function animal(a){
  }else{
   g.save();g.translate(round(x),round(y));g.scale(facing,1)
  }
+ const sheltered=mode==='rest';
  const inSand=((x-32)/28)**2+((y-78)/7)**2<1;
- oval(0,0,nativePup?7:sheep||dog?8:10,1,wx.snow?'#688cb3b8':inSand?'#dba36f':'#215e49a8');
- rect(-6,1,12,1,wx.snow?'#779ec0':inSand?'#b9855a':'#226950');
+ oval(0,0,nativePup?7:sheep||dog?8:10,1,sheltered?'#6a352dbb':wx.snow?'#688cb3b8':inSand?'#dba36f':'#215e49a8');
+ rect(-6,1,12,1,sheltered?'#89412d':wx.snow?'#779ec0':inSand?'#b9855a':'#226950');
  // A hop translates the entire sprite. The silhouette cannot stretch.
  g.translate(0,asleep?0:-2-pose.hop);
  if(!asleep&&!dog)littleFeet(pose,kind);
- const wag=round(sin(phase*3));
+ const wag=asleep?0:round(sin(phase*3));
  if(!sheep&&!dog){
   line(-6,-6,-9,-3+wag,colors.k,horse?3:1);rect(-10,-3+wag,horse?3:2,horse?4:2,colors.k);
   if(horse)rect(-9,-3+wag,1,3,'#63322c')
  }
  if(sheep){
   sprite('sheep',-8,-9,swap);sprite('lamb',3,-7+head,blink?{y:colors.k}:{});
+  if(asleep)rect(6,-5+head,2,1,'#b5a398');
  }else if(dog){
   puppy(a,phase,asleep,blink,pose,atBowl&&feeding);
   if(atBowl){
@@ -382,15 +468,18 @@ function animal(a){
  }else if(horse){
   sprite('horse',-7,-7);
   sprite('bridle',2,-12+head+(asleep?2:0));
-  if(blink)rect(7,-8+head+(asleep?2:0),1,1,colors.o)
+  if(asleep)rect(6,-6+head,2,1,mane);
+  else if(blink)rect(7,-8+head,1,1,colors.o)
  }else{
   sprite('cow',-7,-7,swap);
   sprite('head',1,-11+head+(asleep?2:0),swap);
-  if(blink)rect(4,-7+head+(asleep?2:0),4,1,colors.w);
+  if(asleep){
+   rect(3,-5+head,2,1,mane);rect(7,-5+head,2,1,mane)
+  }else if(blink)rect(4,-7+head,4,1,colors.w);
  }
  g.restore();
  if(nativePup)g=ctx;
- if(wx.cold>.68&&!dog&&!asleep&&!walk&&!graze){
+ if(!sheltered&&wx.cold>.68&&!dog&&!asleep&&!walk&&!graze){
   const puff=(t*.42+id*.31)%1;
   if(puff<.52){
    g.globalAlpha=sin(puff*PI/.52)*.76;
@@ -401,7 +490,7 @@ function animal(a){
   }
  }
  if(asleep&&(id===0||id===2||id===8)){
-  const u=x+7,v=y-16+round(sin(phase));rect(u,v,4,1,milk);line(u+3,v,u,v+3,milk);rect(u,v+3,4,1,milk);
+  const u=x+(sheltered?(dog?6:-3):7),v=y-(sheltered?(dog?12:14):16)+round(sin(phase));rect(u,v,4,1,milk);line(u+3,v,u,v+3,milk);rect(u,v+3,4,1,milk);
  }else if(a.alert>0){
   const top=y-(sheep?17:21);rect(x-1,top,3,5,colors.k);rect(x,top,1,4,'#ffe66e');rect(x,top+6,1,1,'#fff9b8')
  }
@@ -637,11 +726,17 @@ function paint(){
  if(night||rain||wx.snow){rect(153,45,2,1,'#fff7bb');rect(159,46,2,1,'#ffdf85')}
  for(const p of pasture.dust)rect(p.x,p.y,p.life>.18?2:1,1,rain?'#a6dcec':wx.snow?'#ffffff':'#ffe1a2');
  const sorted=pasture.ordered();
- for(const a of sorted)if(a.y<84)animal(a);
- flag();
- for(const a of sorted)if(a.y>=84)animal(a);
- if(night&&!rain&&!wx.snow&&wx.cold<.5)for(let i=0;i<12;i++)rect(i*17+sin(i+t)*5,65+17*cos(i+t*.47),1,1,'#fff798');
- precipitation();
+ if(mode==='rest'){
+  precipitation();
+  barn();
+  for(const a of sorted)animal(a);
+ }else{
+  for(const a of sorted)if(a.y<84)animal(a);
+  flag();
+  for(const a of sorted)if(a.y>=84)animal(a);
+ }
+ if(night&&!rain&&!wx.snow&&wx.cold<.5)for(let i=0;i<(mode==='rest'?5:12);i++)rect(i*17+sin(i+t)*5,65+17*cos(i+t*.47),1,1,'#fff798');
+ if(mode!=='rest')precipitation();
  composite()
 }
 new ResizeObserver(()=>{fitView();paint()}).observe(view);
@@ -660,12 +755,13 @@ view.onclick=e=>{
  pasture.click((e.clientX-r.left)*194/r.width,(e.clientY-r.top)*96/r.height);
  paint()
 };
-view.title='点牛、马或羊让它走开，点牧羊犬赶群';
+
 return {
  show(next,animate,seconds,report,enabled,city,offset,food){
+  view.title=next==='rest'?'动物们在棚里睡觉，点一下会醒来':'点牛、马或羊让它走开，点牧羊犬赶群';
   mode=next;feeding=food;pasture.setMode(mode);
   atmosphere(seconds,report,enabled,city,offset);
-  view.setAttribute('aria-label','高尔夫牧场 · '+document.getElementById('weatherLabel').textContent+' · '+({idle:'散步中',work:'散步中',lunch:feeding?'小黑耳正在吃饭':'小黑耳在食盆旁午睡',home:'可以收工',rest:'已经休息'}[mode]));
+  view.setAttribute('aria-label','高尔夫牧场 · '+document.getElementById('weatherLabel').textContent+' · '+({idle:'散步中',work:'散步中',lunch:feeding?'小黑耳正在吃饭':'小黑耳在食盆旁午睡',home:'可以收工',rest:'动物们在牲口棚里睡觉'}[mode]));
   if(moving!==animate){moving=animate;cancelAnimationFrame(frame);last=0;if(moving)frame=requestAnimationFrame(loop)}
   paint()
  }

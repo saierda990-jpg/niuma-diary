@@ -56,7 +56,7 @@ function render(s){
  stages(shift,plan);
  $('punch').textContent=!shift?'上班打卡':done?'修改打卡时间':'下班打卡';
  $('punch').className='primary'+(shift&&(done||minute<earliest)?' secondary':'');
- $('hint').textContent=!shift?(book.skipped===key?'今天已暂停自动打卡':!book.auto?'解锁打卡已关闭，可在设置中开启':!s.workdays.includes(s.weekday)?'休息日不自动打卡，可手动记录加班':s.workdays.length===7?'已开启每日解锁打卡':'已开启工作日解锁打卡'):done?'今天辛苦了，明天见':'';
+ $('hint').textContent=!shift?(book.skipped===key?'今天已暂停自动打卡':!book.auto?'解锁打卡已关闭，可在设置中开启':!s.workdays.includes(s.weekday)?'休息日不自动打卡，可手动记录加班':s.workdays.length===7?'已开启每日解锁打卡':'已开启工作日解锁打卡'):done?'今天辛苦了，'+farewell(s.weekday,s.workdays):'';
  $('hint').hidden=!!shift&&!done;
  for(const id of flags)$(id).checked=id==='login'?s.login:id==='weather'?book.weather!==false:book[id];
  $('weekSummary').textContent=weekSummary(s.workdays);
@@ -107,6 +107,17 @@ function renderPlan(r){
 // Use the same weekday numbers as Calendar and display Monday first.
 const weekOrder=[2,3,4,5,6,7,1];
 const weekName=d=>'周'+'日一二三四五六'[d-1];
+// Use the shift weekday even when checkout happens after midnight.
+function farewell(weekday,workdays){
+ const today=weekOrder.indexOf(weekday);
+ for(let gap=1;gap<=7;gap++){
+  const day=weekOrder[(today+gap)%7];
+  if(!workdays.includes(day))continue;
+  if(gap===1)return '明天见';
+  return today+gap>=7?'下周见':weekName(day)+'见';
+ }
+ return '下次见';
+}
 function weekSummary(days){
  const rest=weekOrder.filter(d=>!days.includes(d));
  if(!rest.length)return '无休 · 每天上班';

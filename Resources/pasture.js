@@ -9,6 +9,9 @@ function makePasture(random=Math.random){
  ].map(([kind,x,y,facing],id)=>({id,kind,x,y,facing,hx:x,hy:y,tx:x,ty:y,
    action:'wait',timer:id*.19,speed:0,stride:id,alert:0,awake:0,trail:0}));
  const dog=all[8], dust=[];
+ // Back and front rows of the open-front barn. The pup sleeps between the lambs.
+ const beds=[[103,68,1],[148,68,-1],[172,68,-1],[101,83,1],[125,68,1],
+             [176,83,-1],[120,83,1],[157,83,-1],[139,83,1]];
  let chase=null, mood='idle', sitter=false;
  function setSitter(on){
   if(sitter===on)return;
@@ -91,6 +94,11 @@ function makePasture(random=Math.random){
    return Math.hypot(x-a.x,1.3*(y-a.y+height));
   }
   if(!hit)return;
+  if(mood==='rest'){
+   // A sleepy animal briefly raises its head without leaving the shelter.
+   hit.awake=1.6;
+   return hit.id;
+  }
   if(hit===dog){
    chase={time:0,seen:new Set(),pause:0};
    dog.alert=.48;choose();
@@ -100,6 +108,10 @@ function makePasture(random=Math.random){
   return hit.id;
  }
  function step(dt){
+  if(mood==='rest'){
+   for(const a of all)a.awake=Math.max(0,a.awake-dt);
+   return;
+  }
   if(chase)herd(dt);
   for(const a of all){
    a.timer-=dt;a.awake-=dt;a.alert-=dt;
@@ -159,7 +171,16 @@ function makePasture(random=Math.random){
   if(next===mood)return;
   if(next==='rest'||mood==='rest'){
    chase=null;dust.length=0;
-   for(const a of all){stop(a);a.awake=a.alert=0}
+   for(const a of all){
+    if(next==='rest'){
+     a.outside=[a.x,a.y,a.facing];
+     [a.x,a.y,a.facing]=beds[a.id];
+    }else{
+     [a.x,a.y,a.facing]=a.outside;
+     delete a.outside;
+    }
+    stop(a);a.awake=a.alert=0;
+   }
   }
   if(next==='lunch'){
    chase=null;stop(dog);dog.facing=1;dog.awake=dog.alert=0;

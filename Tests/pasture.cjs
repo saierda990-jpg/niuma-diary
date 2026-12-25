@@ -3,11 +3,10 @@ const makePasture=require('../Resources/pasture.js');
 let seed=179;
 const make=()=>makePasture(()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296));
 const advance=(s,n)=>{for(let i=0;i<n;i++)s.step(.025)};
-for(const mode of ['idle','work','home','lunch','rest']){
+for(const mode of ['idle','work','home','lunch']){
  const herd=make();herd.setMode(mode);
  advance(herd,170);
- if(mode!=='rest')assert(herd.all.filter(a=>Math.abs(a.x-a.hx)>3).length>4);
- else assert(herd.all.every(a=>a.speed===0));
+ assert(herd.all.filter(a=>Math.abs(a.x-a.hx)>3).length>4);
  const dog=herd.all[8],start=dog.x;
  assert.equal(herd.click(dog.x,dog.y-6),8);
  const reacted=new Set();
@@ -38,7 +37,7 @@ for(let i=0;i<18000;i++){
  advance(herd,1);
  for(const a of herd.all)assert(Number.isFinite(a.x+a.y+a.speed)&&a.x>=14&&a.x<=180&&a.y>=54&&a.y<=87);
 }
-console.log('PASS 80 directional clicks, moving hit targets and 450 seconds stress test');
+console.log('PASS 64 directional clicks, moving hit targets and 450 seconds stress test');
 
 // The black-eared pup rests in place and still responds to a click.
 {
@@ -65,3 +64,26 @@ console.log('PASS 80 directional clicks, moving hit targets and 450 seconds stre
  advance(s,45);
  assert.equal(pup.action,'walk');
 }
+
+// Sleeping animals stay inside even if clicked or interrupted mid-chase.
+for(const mode of ['idle','work','home','lunch']){
+ const s=make();s.setMode(mode);
+ const dog=s.all[8];
+ s.click(dog.x,dog.y-6);advance(s,18);
+ const positions=()=>s.all.map(a=>[a.x,a.y,a.facing]);
+ const outside=positions();
+ s.setMode('rest');
+ const beds=positions();
+ assert.equal(new Set(beds.map(([x,y])=>x+','+y)).size,9);
+ for(const a of s.all){
+  assert(a.x>=101&&a.x<=176&&a.y>=68&&a.y<=83&&a.speed===0);
+  assert.equal(s.click(a.x,a.y-5),a.id);
+  assert(a.awake>0)
+ }
+ advance(s,400);s.setMode('rest');
+ assert.deepEqual(positions(),beds);
+ assert(s.all.every(a=>!a.awake && a.action==='wait'));
+ s.setMode('work');assert.deepEqual(positions(),outside);
+ advance(s,240);assert(s.all.some(a=>a.speed>0));
+}
+console.log('PASS nine sheltered animals, wake and sleep, pasture restored');
