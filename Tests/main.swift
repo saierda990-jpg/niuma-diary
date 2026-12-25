@@ -252,3 +252,32 @@ precondition(missing(week,"2027-01-03 09:31:00") == .arrival)
 week.workdays=[3]
 precondition(missing(week,"2027-01-05 09:31:00") == .departure("2026-12-29"))
 print("PASS legacy and custom workdays, Sunday, midweek break, manual overtime, next workday across year boundary")
+
+var checkout=Book()
+checkout.weekdaysOnly=true
+checkout.morning=true
+precondition(checkout.arrive(moment("2026-12-25 10:00:00")))
+let monday="2026-12-28 "
+precondition(missing(checkout,monday+"08:29:59")==nil)
+precondition(missing(checkout,monday+"08:30:00") == .departure("2026-12-25"))
+checkout.personal=PersonalTiming(follow:true,from:510,to:570,delay:1,checkoutReminder:465)
+precondition(missing(checkout,"2026-12-26 07:45:00")==nil)
+precondition(missing(checkout,monday+"07:44:59")==nil)
+precondition(missing(checkout,monday+"07:45:00") == .departure("2026-12-25"))
+checkout.apply(oldDefault,today:"2026-12-28")
+precondition(checkout.timing.from==570 && checkout.timing.checkoutReminder==465)
+checkout.personal?.checkoutReminder=1250
+let savedCheckout=try JSONDecoder().decode(Book.self,from:JSONEncoder().encode(checkout))
+precondition(missing(savedCheckout,monday+"10:31:00") == .arrival)
+precondition(missing(savedCheckout,monday+"20:49:59")==nil)
+precondition(missing(savedCheckout,monday+"20:50:00") == .departure("2026-12-25"))
+checkout.departureShown="2026-12-25"
+precondition(missing(checkout,monday+"20:51:00")==nil)
+checkout.departureShown=nil
+checkout.personal?.checkoutReminder=15
+precondition(missing(checkout,monday+"00:14:59")==nil)
+precondition(missing(checkout,monday+"00:15:00") == .departure("2026-12-25"))
+precondition(checkout.finish(moment("2026-12-26 01:00:00")))
+precondition(missing(checkout,monday+"00:15:00")==nil)
+precondition(checkout.days["2026-12-25"]?.end==1500 && checkout.days["2026-12-26"]==nil)
+print("PASS independent missed checkout time, legacy fallback, working days, clock boundaries and overnight checkout")

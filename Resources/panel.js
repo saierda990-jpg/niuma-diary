@@ -100,7 +100,7 @@ function renderPlan(r){
  const half=t.follow&&t.from===planStart(r)-30&&t.to===planStart(r)+30;
  $('autoHint').textContent=(half?'上班前后半小时（'+time(t.from)+'–'+time(t.to)+'）':time(t.from)+'–'+time(t.to)+' ' )+'首次解锁时打卡';
  const next=state.workdays.length===7?'次日':'下个工作日';
- $('remindHint').textContent='上班漏打 '+time(t.to+t.delay)+' 提醒 · 下班漏打'+next+'提醒';
+ $('remindHint').textContent='上班漏打 '+time(t.to+t.delay)+' 提醒 · 下班漏打'+next+' '+time(t.checkoutReminder??t.from)+' 提醒';
  $('stages').disabled=!r.lunch;
  $('cityName').textContent=state.city.name+'天气';
 }
@@ -214,17 +214,18 @@ function readTiming(){
  if(from<state.plan.rollover||from>to||to>=state.plan.minimum)
   return timingError('请选择 '+time(state.plan.rollover)+' 至 '+time(state.plan.minimum-1)+' 之间的有效时段。');
  timingError('');
- return {follow,from,to,delay:min(state.timing.delay,state.plan.minimum-to)};
+ return {...state.timing,follow,from,to,delay:min(state.timing.delay,state.plan.minimum-to)};
 }
 function readReminder(){
- const remind=readClock($('remind')),t=state.timing;
+ const remind=readClock($('remind')),checkoutReminder=readClock($('checkoutReminder')),t=state.timing;
  $('resetReminder').hidden=remind===t.to+1;
- $('resetReminder').textContent='改为最早的 '+time(t.to+1);
+ $('resetReminder').textContent='上班提醒改为 '+time(t.to+1);
  if(!Number.isFinite(remind))return reminderError('请填写完整的时间，例如 10:31。');
  if(remind<=t.to||remind>state.plan.minimum)
   return reminderError('请选择 '+time(t.to+1)+' 至 '+time(state.plan.minimum)+' 之间的提醒时间。');
+ if(!Number.isFinite(checkoutReminder))return reminderError('请填写下班补卡提醒时间，例如 09:30。');
  reminderError('');
- return {...t,delay:remind-t.to};
+ return {...t,delay:remind-t.to,checkoutReminder};
 }
 function defaultTiming(){
  const r=state.plan,base=planStart(r);
@@ -240,7 +241,8 @@ $('editWindow').onclick=()=>{
  $('personalDialog').showModal();
 };
 $('editReminder').onclick=()=>{
- $('nextCheckout').textContent=(state.workdays.length===7?'次日':'下个工作日')+' '+time(state.timing.from)+' 起提醒补卡';
+ $('nextCheckout').textContent=state.workdays.length===7?'次日':'下个工作日';
+ $('checkoutReminder').value=time(state.timing.checkoutReminder??state.timing.from);
  $('remind').value=time(state.timing.to+state.timing.delay);
  readReminder();
  $('reminderDialog').showModal();
@@ -253,7 +255,7 @@ $('followTime').onchange=()=>{
  if($('followTime').checked)defaultTiming();
  else {readTiming();$('unlockFrom').focus()}
 };
-for(const [key,validate] of [['unlockFrom',readTiming],['unlockTo',readTiming],['remind',readReminder]]){
+for(const [key,validate] of [['unlockFrom',readTiming],['unlockTo',readTiming],['remind',readReminder],['checkoutReminder',readReminder]]){
  const f=$(key);f.type='text';f.inputMode='numeric';f.maxLength=5;f.autocomplete='off';
  f.onfocus=()=>f.select();
  f.oninput=validate;

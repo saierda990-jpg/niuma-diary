@@ -101,8 +101,8 @@
 <dialog id="reminderDialog" aria-labelledby="reminderTitle">
 <form id="reminderForm" novalidate>
 <h2 id="reminderTitle">未打卡提醒</h2>
-<label class="planRow reminderLine"><span>上班忘打卡</span>到<input id="remind" aria-label="上班卡提醒时间">还没打就提醒</label>
-<div class="planRow reminderLine"><span>下班忘打卡</span><span id="nextCheckout"></span></div>
+<label class="planRow reminderLine"><span>上班忘打卡</span>当天<input id="remind" aria-label="上班卡提醒时间">提醒打卡</label>
+<label class="planRow reminderLine"><span>下班忘打卡</span><span id="nextCheckout"></span><input id="checkoutReminder" aria-label="下班补卡提醒时间">提醒补卡</label>
 <p id="reminderError" aria-live="polite"></p>
 <div class="row"><button type="button" id="resetReminder" hidden></button><button type="button" id="closeReminder">取消</button><button id="saveReminder" class="primary">保存</button></div>
 </form></dialog>

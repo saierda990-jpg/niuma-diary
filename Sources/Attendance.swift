@@ -109,6 +109,8 @@ struct Moment {
 struct PersonalTiming: Codable, Equatable {
     var follow: Bool
     var from, to, delay: Int
+    // Unconfigured versions used the beginning of the unlock window.
+    var checkoutReminder: Int?
     var reminder: Int { to + delay }
 
     static func standard(_ r: Schedule) -> Self {
@@ -132,6 +134,11 @@ struct PersonalTiming: Codable, Equatable {
         var t=self
         if follow || from<r.rollover || from>to || to>=r.minimum {t=Self.standard(r)}
         t.delay=min(max(delay,1),r.minimum-t.to)
+        if let checkoutReminder, (0..<1440).contains(checkoutReminder) {
+            t.checkoutReminder=checkoutReminder
+        } else {
+            t.checkoutReminder=nil
+        }
         return t
     }
 }
@@ -170,21 +177,33 @@ struct Book: Codable {
     var timing: PersonalTiming { (personal ?? .previous(rules)).resolved(rules) }
 
     func missingPunch(at m: Moment, date: Date) -> MissingPunch? {
-        guard morning, skipped != m.key, workingDays.contains(m.weekday),
-              m.minute>=timing.from, m.minute<=rules.minimum else {return nil}
-        // A checkout after midnight still belongs to the day the shift began.
+        guard morning else {return nil}
+        let t=timing
+        // An explicit reminder uses local clock time, even before the shift rollover.
+        // The original shift and any after-midnight checkout keep their workday key.
+        let today=m.minute>=1440 ? Moment(date,rollover:0) : m
+        if skipped != today.key, workingDays.contains(today.weekday),
+           today.minute >= (t.checkoutReminder ?? t.from),
+           t.checkoutReminder != nil || today.minute<=rules.minimum,
+           let day=missingCheckout(before:date) {
+            return .departure(day)
+        }
+        if skipped != m.key, workingDays.contains(m.weekday), days[m.key]==nil,
+           m.minute>=t.reminder, m.minute<=rules.minimum, morningShown != m.key,
+           (snooze ?? .distantPast)<=date {return .arrival}
+        return nil
+    }
+
+    private func missingCheckout(before date:Date) -> String? {
         // Include shifts on intervening days off, stopping at the previous working day.
         for n in 1...7 {
             guard let prior=Calendar.current.date(byAdding:.day,value:-n,to:date) else {continue}
-            let previous=Moment(prior,rollover:rules.rollover), key=previous.key
+            let previous=Moment(prior,rollover:0), key=previous.key
             if let shift=days[key],shift.end==nil {
-                if departureShown != key {return .departure(key)}
-                break
+                return departureShown == key ? nil : key
             }
             if workingDays.contains(previous.weekday) {break}
         }
-        if days[m.key]==nil && m.minute>=timing.reminder && morningShown != m.key &&
-            (snooze ?? .distantPast)<=date {return .arrival}
         return nil
     }
 
