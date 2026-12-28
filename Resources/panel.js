@@ -604,11 +604,14 @@ function resetPanel(){
  $('notice').hidden=true;select('today');
 }
 function displayLAN(info){
- const on=!!info.origin;
- $('lanSummary').textContent=(info.paired?'已配对':on?'已开启':'未开启')+' ›';
- $('lanStatus').textContent=info.paired&&info.status==='已开启'?'已配对':info.status;
+ const prepared=!!info.origin,on=!!info.enabled||prepared,connected=prepared&&info.status==='已开启';
+ const phase=connected?(info.paired?'已配对':'已开启 · 待配对'):
+   info.status==='等待局域网连接'?'等待网络':info.busy||info.status==='正在连接…'?'正在连接':'正在重连';
+ $('lanSummary').textContent=(on?phase:'未开启')+' ›';
+ $('lanStatus').textContent=connected?phase:info.status;
  $('lanIntro').hidden=on;
- $('lanSetup').hidden=!on;
+ $('lanSetup').hidden=!prepared;
+ $('lanCode').disabled=!connected;
  $('lanSteps').hidden=!!info.paired;
  $('lanPaired').hidden=!info.paired;
  $('lanLast').textContent=info.last||'等待手机同步';
@@ -617,22 +620,18 @@ function displayLAN(info){
  if(pin.textContent!==code)Array.from(pin.children).forEach((slot,i)=>slot.textContent=code[i]||'');
  $('lanCode').textContent=code?'重新生成':'生成配对码';
  $('lanStart').disabled=!!info.busy;
- $('lanStart').hidden=on;
- $('closeLAN').hidden=!on;
+ $('lanStart').textContent=on?'重试':'开启局域网同步';
+ $('lanStart').hidden=prepared||!!info.busy;
+ $('closeLAN').hidden=!prepared&&!info.busy;
  $('lanForget').hidden=!info.paired;
- $('cancelLAN').hidden=!!info.paired;
- $('cancelLAN').disabled=!!info.busy;
- $('cancelLAN').textContent=on?'取消设置':'取消';
+ $('cancelLAN').hidden=prepared||!!info.busy;
  $('lanAddress').textContent=info.origin;
  if(info.qr)$('lanQR').src=info.qr;
 }
 $('openLAN').onclick=()=>{send('lan',{key:'info'});$('lanDialog').showModal()};
 $('lanStart').onclick=()=>send('lan',{key:'start'});
 $('closeLAN').onclick=()=>$('lanDialog').close();
-$('cancelLAN').onclick=()=>{
- if(!$('lanSetup').hidden)send('lan',{key:'cancelSetup'});
- $('lanDialog').close();
-};
+$('cancelLAN').onclick=$('closeLAN').onclick;
 for(const key of ['Cert','Copy','Code'])$('lan'+key).onclick=()=>send('lan',{key:key.toLowerCase()});
 $('lanForget').onclick=()=>ask('解除手机配对？','解除后将停止同步，两端的记录都会保留。请先确认手机上的记录已同步。',()=>send('lan',{key:'forget'}));
 select('today');

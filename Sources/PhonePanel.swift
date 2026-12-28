@@ -12,8 +12,10 @@ extension RanchDiary {
               let ip=UserDefaults.standard.string(forKey:"lanDirectIP"),LANIdentity.isLANAddress(ip) else{return nil}
         return ip
     }
+    var lanEnabled:Bool { !preview && UserDefaults.standard.bool(forKey:"lanEnabled") }
     func startLAN() {
-        guard server==nil,!preview,!startingLAN else{return}
+        guard lanEnabled,!startingLAN else{return}
+        if let server {server.start();return}
         guard let host=pairedAddress ?? LANIdentity.localName() else {lanState="请先在系统设置中设置本地主机名";displayLAN();return}
         let dir=syncFolder
         startingLAN=true; lanState="正在准备本机证书…";displayLAN()
@@ -21,35 +23,33 @@ extension RanchDiary {
             defer {startingLAN=false;displayLAN()}
             do {
                 let tls=try await Task.detached {try LANIdentity(folder:dir,host:host)}.value
-                let svc=LANServer(tls,folder:dir,ledger:ledger,resources:Bundle.main.resourceURL!)
+                let svc=try LANServer(tls,folder:dir,ledger:ledger,resources:Bundle.main.resourceURL!)
                 svc.status={ [weak self] value in
                     self?.lanState=value;self?.displayLAN()
                 }
                 svc.changed={ [weak self] in self?.refresh();self?.displayLAN() }
                 svc.weather={ [weak self] in self?.ledger.book.weather == false ? nil : self?.weather }
                 if !svc.paired {UserDefaults.standard.removeObject(forKey:"lanDirectIP")}
-                try svc.start()
                 server=svc
-                lanState="正在连接…"
-                UserDefaults.standard.set(true,forKey:"lanEnabled")
-            } catch {lanState="启动失败，请检查本机名称、证书或端口"}
+                svc.start()
+            } catch {lanState="暂时无法读取证书或配对信息，将自动重试"}
         }
     }
     func handleLAN(_ action:String) {
         if preview && action != "info" {return}
         switch action {
-        case "start":startLAN()
-        case "cancelSetup","forget":
-            guard let current=server,current.paired == (action=="forget") else {displayLAN();return}
-            if current.paired {
-                do {try current.forget()}
-                catch {message("解除配对失败，请重试");return}
-            }
+        case "start":
+            UserDefaults.standard.set(true,forKey:"lanEnabled")
+            startLAN()
+        case "forget":
+            guard let current=server,current.paired else {displayLAN();return}
+            do {try current.forget()}
+            catch {message("解除配对失败，请重试");return}
             current.stop();server=nil;lanState="未开启"
             UserDefaults.standard.removeObject(forKey:"lanDirectIP")
             UserDefaults.standard.set(false,forKey:"lanEnabled")
         case "code":
-            guard let server,!server.paired else{return}
+            guard let server,!server.paired,lanState=="已开启" else{return}
             server.newCode()
             DispatchQueue.main.asyncAfter(deadline:.now()+301){[weak self] in self?.displayLAN()}
         case "cert":
@@ -69,7 +69,7 @@ extension RanchDiary {
         let summary=svc?.lastSync.map { "最近同步 "+DateFormatter.localizedString(from:$0,dateStyle:.short,timeStyle:.short) }
         let address=svc?.origin ?? ""
         if cachedQR?.0 != address {cachedQR=(address,address.isEmpty ? "" : Self.pairQR(address))}
-        let info=["status":lanState,"origin":address,"code":svc?.code ?? "",
+        let info=["enabled":lanEnabled ? "1":"","status":lanState,"origin":address,"code":svc?.code ?? "",
                   "busy":startingLAN ? "1":"","paired":svc?.paired==true ? "1":"",
                   "last":summary ?? "",
                   "qr":cachedQR?.1 ?? ""]

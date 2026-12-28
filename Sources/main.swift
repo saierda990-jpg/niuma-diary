@@ -62,7 +62,7 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
             NSApp.terminate(nil); return
         }
         if !preview {
-            if UserDefaults.standard.bool(forKey:"lanEnabled") {startLAN()}
+            startLAN()
             item = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
             if let button=item.button {
                 button.imagePosition = .imageOnly
@@ -101,7 +101,7 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
             let timer = Timer(fireAt:nextSecond,interval:1,target:self,selector:#selector(tick),userInfo:nil,repeats:true)
             clockTimer=timer
             RunLoop.main.add(timer,forMode:.common)
-            NSWorkspace.shared.notificationCenter.addObserver(self,selector:#selector(tick),name:NSWorkspace.didWakeNotification,object:nil)
+            NSWorkspace.shared.notificationCenter.addObserver(self,selector:#selector(resumeAfterWake(_:)),name:NSWorkspace.didWakeNotification,object:nil)
         }
     }
     private var measuredHeight: CGFloat=582
@@ -223,6 +223,10 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
             pendingCelebration=now.key; refresh()
         }
     }
+    @objc func resumeAfterWake(_ note:Notification) {
+        startLAN()
+        tick()
+    }
     @objc func tick() {
         let m=current, stamp=m.key+"-"+String(m.minute)
         if stamp==lastMinute {
@@ -237,6 +241,7 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
             return
         }
         lastMinute=stamp
+        if server==nil {startLAN()}
         refresh()
         let b=ledger.book
         if let s=b.days[m.key],s.active {

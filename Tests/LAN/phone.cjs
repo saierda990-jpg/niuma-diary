@@ -32,6 +32,13 @@ if(!lab||!fs.existsSync(lab+'/test-pin'))throw Error('Start the isolated LAN tes
  await p.locator('html.paired').waitFor();
  await p.waitForFunction(()=>navigator.serviceWorker.controller!=null);
  await shot('phone');
+ const authBefore=fs.readFileSync(lab+'/phone.digest');
+ fs.writeFileSync(lab+'/test-restart','1');
+ for(let i=0;i<120&&!fs.existsSync(lab+'/test-recovered');i++)await wait(100);
+ assert(fs.existsSync(lab+'/test-retrying'),'listener conflict triggered retry');
+ assert(fs.existsSync(lab+'/test-recovered'),'listener restored');
+ assert.deepEqual(fs.readFileSync(lab+'/phone.digest'),authBefore);
+ console.log('PASS listener recovery and persisted phone pairing');
  await ctx.setOffline(true);
  await p.reload();
  await p.locator('html.paired').waitFor();
@@ -44,8 +51,7 @@ if(!lab||!fs.existsSync(lab+'/test-pin'))throw Error('Start the isolated LAN tes
  const key=await p.evaluate(()=>state.key);
  assert.equal(JSON.parse(fs.readFileSync(lab+'/fixture.json')).days[key],undefined);
  await ctx.setOffline(false);
- await click('#phoneStatus');
- await p.waitForFunction(()=>document.querySelector('#phoneStatus').classList.contains('online'));
+ await p.waitForFunction(()=>document.querySelector('#phoneStatus').classList.contains('online'),null,{timeout:14000});
  const record=()=>JSON.parse(fs.readFileSync(lab+'/fixture.json')).days[key];
  assert.equal(record().start,await p.evaluate(()=>state.book.days[state.key].start));
  const minute=await p.evaluate(()=>state.minute);
@@ -80,6 +86,21 @@ if(!lab||!fs.existsSync(lab+'/test-pin'))throw Error('Start the isolated LAN tes
  await p.waitForFunction(()=>document.querySelector('#phoneStatus').classList.contains('online'));
  assert.equal(record(),undefined);
  console.log('PASS offline leave, sync, switch to half-day and clear');
+ await ctx.setOffline(true);
+ await click('#punch');
+ await p.waitForFunction(()=>document.querySelector('#punch').innerText==='下班打卡');
+ const offlineStart=await p.evaluate(()=>state.book.days[state.key].start);
+ fs.writeFileSync(lab+'/test-forget','1');
+ for(let i=0;i<40&&!fs.existsSync(lab+'/test-repair-pin');i++)await wait(100);
+ assert.equal(record(),undefined);
+ await ctx.setOffline(false);
+ await p.waitForFunction(()=>document.querySelector('#phoneStatus b').innerText==='重新配对',null,{timeout:14000});
+ await click('#phoneStatus');
+ await fill('#pairCode',fs.readFileSync(lab+'/test-repair-pin','utf8'));
+ await click('#pairForm button');
+ await p.waitForFunction(()=>document.querySelector('#phoneStatus').classList.contains('online'));
+ assert.equal(record().start,offlineStart);
+ console.log('PASS re-pair after missing Mac credentials keeps offline phone punch');
  assert.equal(errors.length,0);
  console.log('PASS offline reload, punch, reload, send, edit, remove, ledger checks');
  }finally{await browser.close()}

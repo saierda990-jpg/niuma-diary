@@ -10,6 +10,8 @@ final class LANServer {
     static let port:UInt16=38437
     let tls:LANIdentity, ledger:Ledger, resources:URL, authFile:URL
     private var listener:NWListener?
+    private var retry:DispatchWorkItem?
+    private var retryDelay=3
     private var active=[ObjectIdentifier:NWConnection]()
     private var digest:Data?
     private var attempts=0
@@ -22,10 +24,15 @@ final class LANServer {
     var changed:(()->Void)?
     var status:((String)->Void)?
     var weather:(()->CityWeather?)?
-    init(_ tls:LANIdentity,folder:URL,ledger:Ledger,resources:URL) {
+    init(_ tls:LANIdentity,folder:URL,ledger:Ledger,resources:URL) throws {
         self.tls=tls; self.ledger=ledger; self.resources=resources
         authFile=folder.appendingPathComponent("phone.digest")
-        digest=try? Data(contentsOf:authFile)
+        // Never treat unreadable pairing data as permission to pair another device.
+        do {
+            let stored=try Data(contentsOf:authFile)
+            guard stored.count==SHA256.byteCount else {throw CocoaError(.fileReadCorruptFile)}
+            digest=stored
+        } catch CocoaError.fileReadNoSuchFile {digest=nil}
     }
     func newCode() {
         attempts=0
@@ -37,7 +44,27 @@ final class LANServer {
         if FileManager.default.fileExists(atPath:authFile.path){try FileManager.default.removeItem(at:authFile)}
         digest=nil; pin="";lastSync=nil
     }
-    func start() throws {
+    // A listener in .waiting follows path changes itself. Only failed or
+    // unexpectedly cancelled listeners need replacement. Keep the same pairing.
+    func start() {
+        guard listener==nil else {return}
+        retry?.cancel();retry=nil
+        status?("正在连接…")
+        do {try listen()} catch {scheduleRetry()}
+    }
+    private func scheduleRetry() {
+        guard retry==nil else {return}
+        let work=DispatchWorkItem { [weak self] in
+            guard let self,self.retry != nil else {return}
+            self.retry=nil
+            self.start()
+        }
+        retry=work
+        DispatchQueue.main.asyncAfter(deadline:.now() + .seconds(retryDelay),execute:work)
+        retryDelay=min(60,retryDelay*2)
+        status?("正在重连…")
+    }
+    private func listen() throws {
         let opts=NWProtocolTLS.Options()
         guard let id=sec_identity_create(tls.identity) else {throw LANIdentity.Issue.key}
         sec_protocol_options_set_local_identity(opts.securityProtocolOptions,id)
@@ -51,8 +78,13 @@ final class LANServer {
         l.stateUpdateHandler={ [weak self,weak l] state in
             guard let self,let l,self.listener===l else{return}
             switch state {
-            case .ready:self.status?("已开启")
-            case .failed:self.status?("启动失败，请检查端口或网络权限")
+            case .ready:
+                self.retryDelay=3
+                self.status?("已开启")
+            case .failed,.cancelled:
+                self.listener=nil
+                l.cancel()
+                self.scheduleRetry()
             case .waiting:self.status?("等待局域网连接")
             default:break
             }
@@ -86,7 +118,9 @@ final class LANServer {
         }
     }
     func stop() {
-        listener?.cancel(); listener=nil;pin=""
+        retry?.cancel();retry=nil
+        let old=listener
+        listener=nil;old?.cancel();pin=""
         for c in active.values {c.cancel()}
         active.removeAll()
     }

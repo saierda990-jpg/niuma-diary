@@ -220,7 +220,7 @@ extension RanchDiary {
                 try await capture("lan")
                 let demoQR=Self.pairQR("https://niuma-diary.local:38437")
                 try await check("""
-                window.demoLAN={status:'已开启',origin:'https://niuma-diary.local:38437',code:'',qr:'\(demoQR)'};
+                window.demoLAN={enabled:'1',status:'已开启',origin:'https://niuma-diary.local:38437',code:'',qr:'\(demoQR)'};
                 displayLAN(window.demoLAN);
                 window.pinBounds=()=>['lanPin','lanCode','closeLAN'].map(id=>JSON.stringify($(id).getBoundingClientRect())).join();
                 window.beforePin=pinBounds();
@@ -229,17 +229,24 @@ extension RanchDiary {
                 $('lanDialog').scrollWidth<=$('lanDialog').clientWidth &&
                 $('closeLAN').getBoundingClientRect().top-$('lanCode').getBoundingClientRect().bottom>=28
                 """)
+                try await check("$('cancelLAN').hidden && !$('closeLAN').hidden && $('lanSummary').textContent.includes('待配对')")
                 try await capture("lanSetup")
+                try await check("$('closeLAN').click();!$('lanDialog').open && $('lanSummary').textContent.includes('待配对')")
+                try await check("$('lanDialog').showModal();displayLAN({...demoLAN,status:'等待局域网连接'});$('lanCode').disabled && $('lanSummary').textContent.includes('等待网络')")
+                try await check("displayLAN({enabled:'1',origin:'',status:'正在重连…'});$('lanSummary').textContent.includes('重连') && $('lanStart').textContent==='重试'")
+                try await check("displayLAN(demoLAN);!$('lanCode').disabled && $('lanSummary').textContent.includes('待配对')")
                 try await check("displayLAN({...demoLAN,code:'0528'});$('lanPin').textContent==='0528' && pinBounds()===beforePin")
                 try await capture("lanCode")
                 try await check("displayLAN(demoLAN);!$('lanPin').textContent && pinBounds()===beforePin")
                 try await check("displayLAN({...demoLAN,paired:'1',last:'最近同步 12 月 25 日 18:05'});$('lanSteps').hidden && !$('lanPaired').hidden && $('cancelLAN').hidden && !$('lanForget').hidden && $('lanForget').parentNode===$('lanTitle').parentNode && $('lanStart').hidden && !$('closeLAN').hidden && $('closeLAN').textContent==='完成'")
                 try await capture("lanPaired")
+                try await check("displayLAN({...demoLAN,paired:'1',status:'正在重连…'});$('lanSummary').textContent.includes('重连') && $('lanSteps').hidden && !$('lanForget').hidden")
+                try await check("displayLAN({...demoLAN,paired:'1'});$('lanSummary').textContent.includes('已配对')")
                 try await check("$('lanForget').click();$('confirm').open")
                 try await check("$('no').click();$('lanDialog').open && !$('confirm').open")
                 try await check("$('closeLAN').click();!$('lanDialog').open && $('lanSummary').textContent.includes('已配对')")
                 try await check("displayLAN({status:'未开启',origin:'',code:''});$('lanSetup').hidden && $('closeLAN').hidden && $('lanForget').hidden && !$('lanStart').hidden")
-                print("PASS four-digit PIN, pairing layout, completion and unpair confirmation")
+                print("PASS four-digit PIN, close while awaiting pairing, reconnect, completion and unpair confirmation")
                 try await check("$('editWeek').click();$('weekDialog').open && draftDays.length===5 && $('weekSummary').textContent.includes('双休')")
                 try await capture("week")
                 try await check("$('weekPresets').children[1].click();draftDays.length===6 && draftDays.includes(7) && !draftDays.includes(1)")
