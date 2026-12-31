@@ -109,6 +109,16 @@ if(!lab||!fs.existsSync(lab+'/test-pin'))throw Error('Start the isolated LAN tes
  console.log('PASS automatic Mac to phone refresh');
  await click('[data-tab=month]');await shot('phone-month');
  await click('[data-tab=settings]');await shot('phone-settings');
+ assert.ok(await p.locator('#version').isVisible());
+ assert.match(await p.locator('#version').innerText(),/牛马日记\s+v\d+\.\d+\.\d+/);
+ for(const [button,title] of [['authorContact','联系作者'],['authorReward','打赏作者']]){
+  await click('#'+button);
+  await p.locator('#authorCode').waitFor({state:'visible'});
+  assert.equal(await p.locator('#authorTitle').innerText(),title);
+  assert.ok(await p.locator('#authorCode').evaluate(img=>img.naturalWidth>0));
+  await click('#closeAuthor');
+ }
+ console.log('PASS mobile settings version and both author codes after pairing');
  await click('#openPlan');await shot('phone-plan');await fill('#typical','09:15');await click('#commitPlan');
  await p.waitForFunction(()=>document.querySelector('#phoneStatus').classList.contains('online'));
  assert.equal(JSON.parse(fs.readFileSync(lab+'/fixture.json')).schedule.typical,555);

@@ -109,18 +109,22 @@ function earliestEnd(start,r){
  return r.flexible===true?end:max(end,r.minimum)
 }
 const workLength=n=>floor(n/60)+' 小时'+(n%60?' '+n%60+' 分':'');
-$('checkUpdate').onclick=()=>{
+let checkingUpdate=false;
+function showUpdates(){
+ if(!checkingUpdate){
+  checkingUpdate=true;
+  $('updateInfo').textContent='正在检查 GitHub 发布版本…';
+  send('checkUpdate');
+ }
  $('updates').showModal();
- $('updateInfo').textContent='正在检查 GitHub 发布版本…';
- $('checkUpdate').disabled=true;
- send('checkUpdate')
-};
+}
 function updateResult(text){
- $('checkUpdate').disabled=false;
+ checkingUpdate=false;
  $('updateInfo').textContent=text+' · 当前 '+state.version
 }
 // Use the original QR images, without re-encoding their contents.
-async function showAuthorCode(kind,title,file){
+async function showAuthorCode(kind){
+ const title=kind==='reward'?'打赏作者':'联系作者',file='author-'+kind+'.png';
  const dialog=$('authorDialog'),img=$('authorCode'),hint=$('authorHint');
  $('authorTitle').textContent=title;
  img.hidden=true;img.alt=title+'微信二维码';
@@ -138,8 +142,8 @@ async function showAuthorCode(kind,title,file){
   if(dialog.open&&dialog.dataset.kind===kind)hint.textContent=window.phoneApp?'请连接已配对的电脑后重试':'二维码加载失败，请重新打开';
  }
 }
-$('authorReward').onclick=()=>showAuthorCode('reward','打赏作者','author-reward.png');
-$('authorContact').onclick=()=>showAuthorCode('contact','联系作者','author-contact.png');
+$('authorReward').onclick=()=>showAuthorCode('reward');
+$('authorContact').onclick=()=>showAuthorCode('contact');
 $('closeAuthor').onclick=()=>$('authorDialog').close();
 $('dismissUpdate').onclick=()=>$('updates').close();
 $('releases').onclick=()=>send('releases');

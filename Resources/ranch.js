@@ -31,12 +31,28 @@ function tile(x,y,w,h,c,r=2){
  if(r>1)rect(x+1,y+1,w-2,h-2,c);
 }
 const ink='#1d2132',milk='#fff8d9',shade='#c5c3b8',brown='#bd5b32',rust='#8a3e29',mane='#522737',pink='#fc9c83';
-const logo=['...ww.........ww...','..www.........www..','..kwkkkkkkkkkkkwk..','kkkkooowwwwwookkkkk','koakooowwwwooookapk','kkookkwwwwwwkkookkk','..kkowwwwwwwwwokk..','...kowkkwwwkkwok...','...kwwkkwwwkkwwk...','...kwwwwwwwwwwwk...','...kwwpppppppwwk...','...kkpppppppppkk...','....kppkpppkppk....','....kpppppppppk....','.....kkkkkkkkk.....','...................'];
+const logo=[
+ '...h........h...',
+ '...hh..ww..hh...',
+ '...shwwwwwwhs...',
+ '.ddwwwwwwwwddd..',
+ 'dppwwwwwwdddpppd',
+ 'dddwwwwwwdddpddd',
+ '..wwwwwwwwdddw..',
+ '..wwwkkwwkkwww..',
+ '..wwwkkwwkkwww..',
+ '..wbbwwwwwwbbw..',
+ '...wwppppppww...',
+ '...spprpprpps...',
+ '....spppppps....',
+ '.....bbbbbb.....'
+];
+const logoColors={h:'#ffda8b',s:'#d5d9d7',d:'#526478',w:'#fff9ea',k:'#102236',p:'#ffafa1',r:'#9c5051',b:'#f28f87'};
 const badge=document.getElementById('logo');
 function drawLogo(){
  g=badge.getContext('2d');
  g.clearRect(0,0,badge.width,badge.height);
- logo.forEach((row,y)=>[...row].forEach((c,x)=>{if(c!=='.')rect(x,y,1,1,{k:'#0b111e',p:pink,a:'#ffa152',o:'#d76937',w:milk}[c])}));
+ logo.forEach((row,y)=>[...row].forEach((c,x)=>{if(c!=='.')rect(x,y,1,1,logoColors[c])}));
  g=ctx
 }
 let mode='idle',night=false,moving=false,frame=0,last=0,t=0;

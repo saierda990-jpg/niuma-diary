@@ -2,7 +2,7 @@
 if(location.protocol==='https:'){
  document.documentElement.classList.add('phone');
  window.phoneApp=(()=>{
-  const appVersion='1.5.4';
+  const appVersion='1.5.5';
   const db='niuma-phone-v1', tokenKey='niuma-device';
   let saved,raw,busy=false,online=false,reason='',clockStamp='',offlineReady=false;
   const stamp=n=>String(n).padStart(2,'0');

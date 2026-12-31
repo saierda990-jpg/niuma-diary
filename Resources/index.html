@@ -14,7 +14,7 @@
 <p id="connectHelp">在 Mac 的「设置 → 手机同步」中生成配对码。</p>
 <form id="pairForm" hidden><input id="pairCode" aria-label="配对码" inputmode="numeric" autocomplete="one-time-code" placeholder="4 位配对码" maxlength="4" required pattern="[0-9]{4}"><button class="primary">配对并同步</button></form>
 <p id="pairError" role="alert"></p></div>
-<header><strong><canvas width="19" height="16" id="logo"></canvas>牛马日记</strong>
+<header><strong><canvas width="16" height="14" id="logo" aria-hidden="true"></canvas>牛马日记</strong>
 <nav><button data-tab="today">今天</button><button data-tab="month">月报</button><button data-tab="settings">设置</button></nav></header>
 <button id="phoneStatus" hidden><i></i><span></span><b>同步</b></button>
 <main id="today">
@@ -72,7 +72,7 @@
 <p id="deviceDetails"></p>
 </section></div>
 <div class="row dataActions"><button id="files" title="打开打卡记录文件夹">打卡数据</button><button id="importData">数据导入</button><button id="quit">退出牛马日记</button></div>
-<div class="row updateRow"><span id="version"></span><button id="checkUpdate">检查更新</button></div>
+<div class="row updateRow"><span id="version"></span></div>
 <footer id="designCredit"><span lang="en">Designed by CB</span>
 <button id="authorReward" aria-haspopup="dialog">打赏作者</button>
 <button id="authorContact" aria-haspopup="dialog">联系作者</button></footer>

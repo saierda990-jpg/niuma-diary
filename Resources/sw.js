@@ -1,6 +1,6 @@
 'use strict';
 // Cache the application shell only. Pairing and records never enter CacheStorage.
-const appVersion='1.5.4',version='niuma-'+appVersion+'-v1';
+const appVersion='1.5.5',version='niuma-'+appVersion+'-v1';
 self.addEventListener('message',event=>{
  if(event.data==='shell-version')event.source?.postMessage({type:'shell-version',version:appVersion});
 });

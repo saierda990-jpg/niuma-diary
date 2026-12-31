@@ -195,28 +195,37 @@ extension RanchDiary {
                 print("PASS calendar colors, manual backfill, edits, six weeks and persistence")
                 try await check("select('settings');true")
                 try await Task.sleep(for:.milliseconds(200))
-                previewHeightLimit=530
+                previewHeightLimit=460
                 fitPanel()
                 try await Task.sleep(for:.milliseconds(170))
-                try await check("window.scrollTo(0,document.body.scrollHeight);innerHeight===530 && document.body.scrollHeight>innerHeight")
+                try await check("window.scrollTo(0,document.body.scrollHeight);innerHeight===460 && document.body.scrollHeight>innerHeight")
                 try await Task.sleep(for:.milliseconds(180))
                 try await check("""
-                  window.scrollY>0 && $('settings').lastElementChild===$('designCredit') &&
-                  $('designCredit').querySelector('span').textContent==='Designed by CB' &&
-                  $('authorReward').textContent==='打赏作者' && $('authorContact').textContent==='联系作者' &&
-                  $('checkUpdate').getBoundingClientRect().top>$('quit').getBoundingClientRect().bottom &&
-                  $('designCredit').getBoundingClientRect().top>$('checkUpdate').getBoundingClientRect().bottom &&
-                  $('designCredit').getBoundingClientRect().bottom<=innerHeight &&
+                  window.scrollY>0 && !$('designCredit').offsetHeight && !$('version').offsetHeight &&
+                  !$('checkUpdate') && $('quit').getBoundingClientRect().bottom<=innerHeight &&
                   document.querySelector('header').getBoundingClientRect().top>=0
                 """)
                 try await capture("small")
-                for name in ["Reward","Contact"] {
-                    try await check("$('author\(name)').click();$('authorDialog').open")
+                let menu=statusMenu()
+                guard menu.items.first?.title=="牛马日记 v"+Releases.current,
+                      menu.item(withTitle:"Designed by CB") != nil else {exit(16)}
+                func choose(_ title:String) {
+                    let index=menu.indexOfItem(withTitle:title)
+                    guard index >= 0 else {print("FAIL missing menu item",title);exit(16)}
+                    menu.performActionForItem(at:index)
+                }
+                choose("检查更新…")
+                try await check("$('updates').open && $('updateInfo').textContent.includes('正在检查')")
+                try await check("updateResult('已是最新版本');$('dismissUpdate').click();!$('updates').open && $('updateInfo').textContent.includes(state.version)")
+                for (name,title) in [("Reward","打赏作者"),("Contact","联系作者")] {
+                    choose(title+"…")
+                    try await check("$('authorDialog').open && $('authorTitle').textContent==='\(title)' && $('authorDialog').dataset.kind==='\(name.lowercased())'")
                     try await Task.sleep(for:.milliseconds(160))
                     try await check("!$('authorCode').hidden && $('authorCode').naturalWidth>0 && $('authorDialog').scrollWidth===$('authorDialog').clientWidth")
                     try await capture("author"+name)
                     try await check("$('closeAuthor').click();!$('authorDialog').open")
                 }
+                print("PASS status menu version, updates and author QR dialogs")
                 previewHeightLimit=nil
                 try await check("window.scrollTo(0,0);true")
                 fitPanel()

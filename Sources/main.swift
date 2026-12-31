@@ -125,15 +125,45 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
         if !preview && !panel.isShown { show() }
         return true
     }
+    enum MenuDialog:String { case updates, contact, reward }
+    private var pendingMenuDialog:MenuDialog?
+
+    func statusMenu() -> NSMenu {
+        let menu=NSMenu()
+        menu.addItem(.sectionHeader(title:"牛马日记 v"+Releases.current))
+        menu.addItem(withTitle:"打开牛马日记",action:#selector(show),keyEquivalent:"").target=self
+        func addDialog(_ title:String, _ dialog:MenuDialog) {
+            let entry=menu.addItem(withTitle:title,action:#selector(openMenuDialog(_:)),keyEquivalent:"")
+            entry.target=self
+            entry.representedObject=dialog.rawValue
+        }
+        addDialog("检查更新…",.updates)
+        menu.addItem(.separator())
+        menu.addItem(.sectionHeader(title:"Designed by CB"))
+        addDialog("联系作者…",.contact)
+        addDialog("打赏作者…",.reward)
+        menu.addItem(.separator())
+        menu.addItem(withTitle:"退出牛马日记",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
+        return menu
+    }
     @objc func clicked() {
-        if NSApp.currentEvent?.type == .rightMouseUp {
-            let menu=NSMenu()
-            let open = menu.addItem(withTitle:"打开牛马日记",action:#selector(show),keyEquivalent:"")
-            open.target=self
-            menu.addItem(.separator())
-            menu.addItem(withTitle:"退出牛马日记",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
-            item.menu=menu;item.button?.performClick(nil);item.menu=nil
+        if NSApp.currentEvent?.type == .rightMouseUp || NSApp.currentEvent?.modifierFlags.contains(.control) == true {
+            item.menu=statusMenu();item.button?.performClick(nil);item.menu=nil
         } else if panel.isShown { panel.performClose(nil) } else { show() }
+    }
+    @objc private func openMenuDialog(_ sender:NSMenuItem) {
+        guard let value=sender.representedObject as? String, let dialog=MenuDialog(rawValue:value) else {return}
+        pendingMenuDialog=dialog
+        if !preview { show() }
+        presentMenuDialog()
+    }
+    private func presentMenuDialog() {
+        guard ready, isVisible, let dialog=pendingMenuDialog else {return}
+        pendingMenuDialog=nil
+        switch dialog {
+        case .updates: js("showUpdates()")
+        case .contact,.reward: js("void showAuthorCode('\(dialog.rawValue)')")
+        }
     }
     @objc func show() {
         guard let button=item?.button else {return}
@@ -144,8 +174,8 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
         panel.contentViewController?.view.window?.makeKey()
         refresh()
     }
-    func popoverDidShow(_ notification:Notification) { fitPanel();refresh() }
-    func popoverDidClose(_ notification:Notification) { if !panel.isShown { pendingImport=nil };refresh() }
+    func popoverDidShow(_ notification:Notification) { fitPanel();refresh();presentMenuDialog() }
+    func popoverDidClose(_ notification:Notification) { if !panel.isShown { pendingImport=nil;pendingMenuDialog=nil };refresh() }
     func js(_ script:String) {
         web.evaluateJavaScript(script){ _,error in
             if let error { NSLog("牛马日记面板 %@",error.localizedDescription) }
@@ -349,7 +379,7 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
             } else {js("personalError('保存失败，请检查记录文件权限。')")}
             return
         case "ready":
-            ready=true;refresh();displayLAN()
+            ready=true;refresh();displayLAN();presentMenuDialog()
             if !preview && CommandLine.arguments.contains("--show") && !panel.isShown {show()}
             // Only the installer requests this, once on a clean user profile.
             if !preview && firstInstall {

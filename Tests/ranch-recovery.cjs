@@ -14,8 +14,8 @@ const out=process.argv[2];
    <style>body{background:#071d2c;color:#f1fcff;margin:16px;font:700 18px -apple-system}
    header{display:flex;align-items:center;gap:9px;margin-bottom:15px}
    span{margin-left:auto;font-size:13px;color:#c6e1e5}canvas{image-rendering:pixelated}
-   #logo{width:33px;height:28px}#meadow{display:block;width:428px;height:212px;border-radius:13px;background:#125165}</style>
-   <header><canvas width="19" height="16" id="logo"></canvas>牛马日记<span id="weatherLabel"></span></header>
+   #logo{width:32px;height:28px}#meadow{display:block;width:428px;height:212px;border-radius:13px;background:#125165}</style>
+   <header><canvas width="16" height="14" id="logo"></canvas>牛马日记<span id="weatherLabel"></span></header>
    <canvas id="meadow" width="194" height="96"></canvas>
    <script src="pasture.js"></script><script src="weather.js"></script><script src="ranch.js"></script>`});
    if(!['pasture.js','weather.js','ranch.js','golf-course.png'].includes(name))return route.abort();

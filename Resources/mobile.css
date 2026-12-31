@@ -46,7 +46,7 @@ html:not(.phone) #phoneConnect,html:not(.phone) #phoneStatus{display:none}
 #phoneStatus.online i{background:var(--teal)}
 .phone #weatherLabel{max-width:30%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .phone .date{font-size:12px;line-height:20px}
-.phone #settings .dataActions,.phone #checkUpdate,.phone #settings .withDetail,.phone #settings h3:nth-of-type(n+3),.phone #settings h3:nth-of-type(n+3)+section{display:none}
+.phone #settings .dataActions,.phone #settings .withDetail,.phone #settings h3:nth-of-type(n+3),.phone #settings h3:nth-of-type(n+3)+section{display:none}
 .phone #settings #deviceInfo section{display:block;padding:10px 16px}
 #deviceDetails{font-size:12px;color:var(--sub);line-height:1.65}
 #deviceInfo .row{margin:0 0 8px}
@@ -58,7 +58,7 @@ html:not(.phone) #phoneConnect,html:not(.phone) #phoneStatus{display:none}
 .phone #planDialog .planRow input:not([type=checkbox]){width:68px;padding:6px 2px}
 .phone #calendar button{min-width:0}
 .phone .legend{gap:13px;font-size:11px;white-space:nowrap}
-.phone #summary span{min-width:0}
+.phone #summary b{font-size:clamp(15px,4.65vw,19px)}
 .phone .meter{font-size:12px;gap:5px}
 .phone #notice{top:calc(58px + env(safe-area-inset-top));white-space:normal;text-align:center;width:max-content}
 .phone .stats{padding:16px 14px!important}
@@ -71,6 +71,8 @@ html:not(.phone) #phoneConnect,html:not(.phone) #phoneStatus{display:none}
 .phone button{touch-action:manipulation}
 @media(max-width:374px){
  .phone body{padding-inline:9px}
+ .phone #month .summary{padding-inline:8px}
+ .phone #summary .moreStats{font-size:12px;padding-left:4px}
  .phone nav button{padding-inline:6px}
  .phone #logo{width:24px}
  .phone .legend{gap:6px}
