@@ -2,6 +2,7 @@
 if(location.protocol==='https:'){
  document.documentElement.classList.add('phone');
  window.phoneApp=(()=>{
+  const appVersion='1.5.3';
   const db='niuma-phone-v1', tokenKey='niuma-device';
   let saved,raw,busy=false,online=false,reason='',clockStamp='',offlineReady=false;
   const stamp=n=>String(n).padStart(2,'0');
@@ -49,9 +50,9 @@ if(location.protocol==='https:'){
    const status=!row?(s.workdays.includes(now.weekday)?'未打卡':'今日休息'):!active?leaveName[row.leave]:done?(row.end<earliest?'早退':'已下班'):
       now.minute>=earliest?'可以下班':r.lunch&&now.minute>=r.lunchFrom&&now.minute<r.lunchTo?'午休中':'工作中';
    const ts=Date.now()/1000;
-   const sky=saved.sky&&Math.abs(ts-saved.sky.current.time)<7200?saved.sky:null;
+   const sky=saved.sky&&Math.abs(ts-saved.sky.current.time)<=5400?saved.sky:null;
    render({...now,book:{days:s.days,weather:s.weather,auto:false},plan:s.plan,legacy:s.legacy,workdays:s.workdays,
-     timing:{from:0,to:0,delay:1},city:s.city,sky,version:'1.5.2',offset:-new Date().getTimezoneOffset()*60,
+     timing:{from:0,to:0,delay:1},city:s.city,sky,version:appVersion,offset:saved.cityOffset??(-new Date().getTimezoneOffset()*60),
      countdown,earliest,status,worked:row?.start!=null&&(active||done)?netMinutes(row.start,row.end??now.minute,r):0,
      timestamp:ts,visible:!document.hidden,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches});
    if(!row)$('hint').textContent=s.workdays.includes(now.weekday)?'手机打卡后会自动保存':'今天休息，可手动记录加班';
@@ -109,13 +110,41 @@ if(location.protocol==='https:'){
     return await response.json();
    }finally{clearTimeout(timer)}
   }
+  // Record revisions and web app versions advance independently. Reload only
+  // once the complete replacement shell is active and the editor is closed.
+  let updatePending=false,checking=false,lastCheck=0;
+  function applyUpdate(){
+   if(!updatePending||busy||document.hidden||document.querySelector('dialog[open]')||!saved)return;
+   updatePending=false;
+   location.reload();
+  }
+  function identifyShell(){
+   navigator.serviceWorker.controller?.postMessage('shell-version');
+  }
+  async function checkShell(manual=false){
+   if(!('serviceWorker' in navigator)||checking)return;
+   identifyShell();
+   if(!manual&&Date.now()-lastCheck<60000)return;
+   checking=true;lastCheck=Date.now();
+   try{
+    const registration=await navigator.serviceWorker.getRegistration();
+    if(registration)await registration.update();
+   }catch{ /* Keep the working offline shell until the Mac is reachable. */ }
+   finally{checking=false}
+  }
+  function weatherKey(report){
+   const c=report?.current;
+   return c?[c.time,c.weather_code,c.cloud_cover,c.precipitation,c.wind_speed_10m,c.temperature_2m,
+    report.daily.sunrise[0],report.daily.sunset[0]].join('|'):'';
+  }
   async function sync(){
    if(busy||document.hidden||!localStorage.getItem(tokenKey))return;
    busy=true;status();
    const start=raw;
    try{
     const body={revision:saved?.data.revision??-1,changes:saved?.queue.slice(0,500)??[]};
-    const {snapshot,sky}=await request('/sync',body);
+    const {snapshot,sky,cityOffset,version}=await request('/sync',body);
+    if(version&&version!==appVersion)checkShell();
     // Do not overwrite a local action made while a network request was in flight.
     if(start!==raw)return;
     if(snapshot){
@@ -128,12 +157,17 @@ if(location.protocol==='https:'){
        const a=saved.data.days[key],b=snapshot.days[key];
        return a && (!b || (a.start??null)!==(b.start??null) || (a.leave??null)!==(b.leave??null) || (a.end!=null && a.end!==b.end))
       });
-      persist({data:snapshot,seq:snapshot.acknowledged,queue:[],last:Date.now(),sky});
+      persist({data:snapshot,seq:snapshot.acknowledged,queue:[],last:Date.now(),sky,cityOffset});
       showDiary();
       if(collisions.length)note(collisions[0]+' 两端都改过，保留了 Mac 的记录，请核对');
      }
     }else if(saved){
-     saved.last=Date.now();saved.sky=sky;
+     // Weather may change without any attendance edits. Refresh immediately
+     // and retain the new report across offline launches and the next edit.
+     if(saved.cityOffset!==cityOffset||weatherKey(saved.sky)!==weatherKey(sky)){
+      persist({...saved,last:Date.now(),sky,cityOffset});
+      draw(true);
+     }else saved.last=Date.now();
     }
     online=true;reason='';
    }catch(e){
@@ -141,7 +175,7 @@ if(location.protocol==='https:'){
     reason=e.message==='401'?'配对已失效':e.message==='409'?'同步未完成，请检查时间':e.name==='QuotaExceededError'?'手机空间不足':'';
     if(!saved)$('pairError').textContent=e.message==='401'?'请输入 Mac 上新生成的配对码':'请确认 Mac 已开启同步，并连接同一局域网。';
    }finally{
-    busy=false;status();
+    busy=false;status();applyUpdate();
     if(online&&saved?.queue.length)setTimeout(sync,150);
    }
   }
@@ -180,8 +214,18 @@ if(location.protocol==='https:'){
    $('phoneStatus').onclick=()=>{
     if(reason==='配对已失效'){
      document.documentElement.classList.remove('paired');$('phoneConnect').hidden=false;
-    }else sync();
+    }else{sync();checkShell(true)}
    };
+   if('serviceWorker' in navigator){
+    navigator.serviceWorker.addEventListener('controllerchange',identifyShell);
+    navigator.serviceWorker.addEventListener('message',event=>{
+     if(event.source!==navigator.serviceWorker.controller||event.data?.type!=='shell-version')return;
+     updatePending=event.data.version!==appVersion;
+     applyUpdate();
+    });
+    document.addEventListener('close',applyUpdate,true);
+    identifyShell();
+   }
    if(saved)showDiary();
    window.addEventListener('storage',e=>{
     if(e.key===db&&e.newValue){raw=e.newValue;saved=JSON.parse(raw);showDiary()}
@@ -189,15 +233,15 @@ if(location.protocol==='https:'){
    setInterval(()=>{if(!document.hidden)draw()},1000);
    setInterval(()=>{if(saved&&reason!=='配对已失效')sync()},8000);
    window.addEventListener('online',sync);
-   document.addEventListener('visibilitychange',()=>{draw(true);if(!document.hidden)sync()});
+   document.addEventListener('visibilitychange',()=>{draw(true);if(!document.hidden){applyUpdate();sync()}});
    window.addEventListener('pageshow',()=>{if(saved)sync()});
    if(saved||localStorage.getItem(tokenKey))sync();
    try{
     if(!navigator.serviceWorker.controller) {
      $('connectHelp').textContent='正在保存离线页面，请保持 Mac 在线…';
-     await navigator.serviceWorker.register('/sw.js');
+     await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});
      await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(reject,25000))]);
-    }else navigator.serviceWorker.register('/sw.js').catch(()=>{});
+    }else navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{});
     offlineReady=true;
     $('connectHelp').textContent='在 Mac 的「设置 → 手机同步」中生成配对码。';
     $('pairForm').hidden=false;

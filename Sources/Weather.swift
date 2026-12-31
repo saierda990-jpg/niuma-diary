@@ -28,8 +28,8 @@ struct CityWeather: Codable {
 
 @MainActor
 extension RanchDiary {
-    func syncSky() {
-        guard !preview, isVisible, ledger.book.weather != false else {return}
+    func syncSky(phoneRequested:Bool = false) {
+        guard !preview, isVisible || phoneRequested, ledger.book.weather != false else {return}
         let now=Date()
         if let weather=weather,abs(weather.current.time-now.timeIntervalSince1970)>5400 {
             self.weather=nil

@@ -32,6 +32,29 @@ if(!lab||!fs.existsSync(lab+'/test-pin'))throw Error('Start the isolated LAN tes
  await p.locator('html.paired').waitFor();
  await p.waitForFunction(()=>navigator.serviceWorker.controller!=null);
  await shot('phone');
+ // No ledger edits between forecasts. Temperature and rain must change immediately.
+ await p.evaluate(()=>{Date.prototype.getTimezoneOffset=()=>0});
+ const revision=await p.evaluate(()=>JSON.parse(localStorage.getItem('niuma-phone-v1')).data.revision);
+ const epoch=Math.floor(Date.now()/1000);
+ const forecast=async (code,temp,label)=>{
+  fs.writeFileSync(lab+'/test-weather.json',JSON.stringify({
+   current:{time:epoch,weather_code:code,temperature_2m:temp,cloud_cover:10,precipitation:0,wind_speed_10m:5},
+   daily:{sunrise:[epoch-7200],sunset:[epoch+7200]}
+  }));
+  await click('#phoneStatus');
+  await p.waitForFunction(text=>document.querySelector('#weatherLabel').textContent.includes(text),label);
+  assert.equal(await p.evaluate(()=>state.offset),28800);
+  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('niuma-phone-v1')).data.revision),revision);
+ };
+ await forecast(0,27,'晴 27°');
+ await forecast(61,21,'小雨 21°');
+ await ctx.setOffline(true);
+ await p.reload();
+ await p.waitForFunction(()=>document.querySelector('#weatherLabel').textContent.includes('小雨 21°'));
+ fs.unlinkSync(lab+'/test-weather.json');
+ await ctx.setOffline(false);
+ await p.waitForFunction(()=>document.querySelector('#phoneStatus').classList.contains('online')&&!state.sky,null,{timeout:14000});
+ console.log('PASS instant weather-only sync, city timezone, offline reload and weather clearing');
  const authBefore=fs.readFileSync(lab+'/phone.digest');
  fs.writeFileSync(lab+'/test-restart','1');
  for(let i=0;i<120&&!fs.existsSync(lab+'/test-recovered');i++)await wait(100);

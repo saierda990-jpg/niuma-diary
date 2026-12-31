@@ -199,8 +199,14 @@ final class LANServer {
             let batch=try JSONDecoder().decode(PhoneBatch.self,from:body)
             let now=Moment(Date(),rollover:ledger.book.rules.rollover)
             let snapshot=try ledger.exchange(batch,now:now)
-            struct Response:Encodable {let snapshot:PhoneSnapshot?;let sky:CityWeather?}
-            let response=try JSONEncoder().encode(Response(snapshot:snapshot,sky:weather?()))
+            struct Response:Encodable {
+                let snapshot:PhoneSnapshot?, sky:CityWeather?
+                let cityOffset:Int, version:String?
+            }
+            let city=ledger.book.city ?? .shenzhen
+            let offset=TimeZone(identifier:city.timezone)?.secondsFromGMT(for:Date()) ?? 28800
+            let version=Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String
+            let response=try JSONEncoder().encode(Response(snapshot:snapshot,sky:weather?(),cityOffset:offset,version:version))
             lastSync=Date()
             if snapshot != nil {changed?()}
             reply(c,200,response)

@@ -1,11 +1,17 @@
 import Foundation
 // Standalone loopback-only integration fixture. Never use the live ledger.
-struct CityWeather:Codable {}
+struct CityWeather:Codable {
+    let current:[String:Double], daily:[String:[Double]]
+}
 let dir=URL(fileURLWithPath:CommandLine.arguments[1])
 precondition(!FileManager.default.fileExists(atPath:dir.appendingPathComponent("fixture.json").path))
 let tls=try LANIdentity(folder:dir,host:"localhost")
 let ledger=try Ledger(dir.appendingPathComponent("fixture.json"))
 var server=try LANServer(tls,folder:dir,ledger:ledger,resources:URL(fileURLWithPath:"Resources"))
+server.weather={
+    guard let data=try? Data(contentsOf:dir.appendingPathComponent("test-weather.json")) else {return nil}
+    return try? JSONDecoder().decode(CityWeather.self,from:data)
+}
 server.status={ value in
     print(value)
     if value=="已开启" && !server.paired { server.newCode();try! Data(server.code.utf8).write(to:dir.appendingPathComponent("test-pin")) }
@@ -22,6 +28,7 @@ tick.setEventHandler {
         // port conflict. It must recover by itself, with the existing pairing.
         let old=server
         server=try! LANServer(tls,folder:dir,ledger:ledger,resources:old.resources)
+        server.weather=old.weather
         precondition(server.paired)
         server.status={ value in
             print("restart",value);fflush(stdout)

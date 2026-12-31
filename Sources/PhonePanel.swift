@@ -28,7 +28,12 @@ extension RanchDiary {
                     self?.lanState=value;self?.displayLAN()
                 }
                 svc.changed={ [weak self] in self?.refresh();self?.displayLAN() }
-                svc.weather={ [weak self] in self?.ledger.book.weather == false ? nil : self?.weather }
+                svc.weather={ [weak self] in
+                    guard let self, self.ledger.book.weather != false else {return nil}
+                    // A paired phone may be the only visible client of the pasture.
+                    self.syncSky(phoneRequested:true)
+                    return self.weather
+                }
                 if !svc.paired {UserDefaults.standard.removeObject(forKey:"lanDirectIP")}
                 server=svc
                 svc.start()
