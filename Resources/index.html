@@ -73,8 +73,15 @@
 </section></div>
 <div class="row dataActions"><button id="files" title="打开打卡记录文件夹">打卡数据</button><button id="importData">数据导入</button><button id="quit">退出牛马日记</button></div>
 <div class="row updateRow"><span id="version"></span><button id="checkUpdate">检查更新</button></div>
-<footer id="designCredit" lang="en">Designed by CB</footer>
+<footer id="designCredit"><span lang="en">Designed by CB</span>
+<button id="authorReward" aria-haspopup="dialog">打赏作者</button>
+<button id="authorContact" aria-haspopup="dialog">联系作者</button></footer>
 </main>
+<dialog id="authorDialog" aria-labelledby="authorTitle">
+<div class="row"><h2 id="authorTitle"></h2><button id="closeAuthor" aria-label="关闭" autofocus>×</button></div>
+<img id="authorCode" hidden>
+<p id="authorHint" role="status"></p>
+</dialog>
 <dialog id="lanDialog" aria-labelledby="lanTitle">
 <div class="row"><h2 id="lanTitle">手机同步</h2><button id="cancelLAN">取消</button><button id="lanForget" hidden>解除配对</button></div>
 <p id="lanStatus"></p>
@@ -84,7 +91,7 @@
 <ol class="lanGuide">
 <li>
 <div class="row"><b>安装本机证书</b><button id="lanCert">显示证书</button></div>
-<p>用隔空投送把选中的 .cer 文件发到自己的 iPhone，在「设置」中打开「已下载描述文件」，点「安装」。</p>
+<p>用隔空投送把 .cer 文件发到你的 iPhone。接收成功后，<br>「设置」中会出现「已下载描述文件」，进入后点击「安装」。</p>
 </li>
 <li>
 <b>在 iPhone 上信任证书</b>

@@ -184,7 +184,12 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
         guard let button=item?.button else {return}
         let progress=problem.isEmpty && shift?.end==nil ? shift?.menuProgress(at:now) ?? 0 : 0
         let title=problem.isEmpty ? text : "保存失败"
-        button.image=Self.menuText(title,progress:progress)
+        let image=Self.menuText(title,progress:progress)
+        // Reserve the capsule's width explicitly. Automatic sizing can leave
+        // the previous slot in place when a short status becomes a countdown.
+        // AppKit adds its own side margins. Monospaced ticks keep the same width.
+        if item.length != image.size.width { item.length=image.size.width }
+        button.image=image
         button.setAccessibilityLabel("牛马日记 · "+title)
     }
     func refresh() {

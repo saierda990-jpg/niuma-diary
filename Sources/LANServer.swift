@@ -185,7 +185,17 @@ final class LANServer {
                 changed?()
                 reply(c,200,Data("{}".utf8));return
             }
-            guard path=="/sync",hash==digest else {reply(c,401);return}
+            guard hash==digest else {reply(c,401);return}
+            // Keep author QR images out of the public LAN shell and its offline cache.
+            if path=="/author/reward" || path=="/author/contact" {
+                let reward=path=="/author/reward"
+                let file=reward ? "author-reward.png":"author-contact.png"
+                let bytes=try Data(contentsOf:resources.appendingPathComponent(file))
+                let image="data:image/png;base64,"+bytes.base64EncodedString()
+                reply(c,200,try JSONEncoder().encode(["image":image]))
+                return
+            }
+            guard path=="/sync" else {reply(c,401);return}
             let batch=try JSONDecoder().decode(PhoneBatch.self,from:body)
             let now=Moment(Date(),rollover:ledger.book.rules.rollover)
             let snapshot=try ledger.exchange(batch,now:now)

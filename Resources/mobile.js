@@ -51,7 +51,7 @@ if(location.protocol==='https:'){
    const ts=Date.now()/1000;
    const sky=saved.sky&&Math.abs(ts-saved.sky.current.time)<7200?saved.sky:null;
    render({...now,book:{days:s.days,weather:s.weather,auto:false},plan:s.plan,legacy:s.legacy,workdays:s.workdays,
-     timing:{from:0,to:0,delay:1},city:s.city,sky,version:'1.5.1',offset:-new Date().getTimezoneOffset()*60,
+     timing:{from:0,to:0,delay:1},city:s.city,sky,version:'1.5.2',offset:-new Date().getTimezoneOffset()*60,
      countdown,earliest,status,worked:row?.start!=null&&(active||done)?netMinutes(row.start,row.end??now.minute,r):0,
      timestamp:ts,visible:!document.hidden,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches});
    if(!row)$('hint').textContent=s.workdays.includes(now.weekday)?'手机打卡后会自动保存':'今天休息，可手动记录加班';
@@ -204,7 +204,14 @@ if(location.protocol==='https:'){
     if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
    }catch{ $('connectHelp').textContent='离线页面未安装成功。请确认本机证书已受信任，并在 Mac 在线时重新打开。' }
   }
-  return {send(action,args){
+  const codes=new Map();
+  return {async authorCode(kind){
+   if(!codes.has(kind)){
+    const {image}=await request('/author/'+kind,{});
+    codes.set(kind,image);
+   }
+   return codes.get(kind);
+  },send(action,args){
    if(action==='ready')boot().catch(()=>{$('pairError').textContent='无法读取本地存储，请使用普通浏览模式。'});
    else if(saved&&action!=='fitPanel')change(action,args);
   }}

@@ -92,7 +92,7 @@ dialog .primary{height:34px;width:auto;font-size:14px;min-width:76px}
 #calendar button i{bottom:6px}
 .legend{justify-content:center;gap:22px;margin-top:19px}
 #hint{margin-top:13px}
-#meadow{cursor:pointer}
+#meadow{cursor:pointer;touch-action:manipulation}
 #settings p{margin:4px 0}
 #settings small{font-size:11px;color:var(--sub);margin:0 auto 0 8px}
 #weatherLabel{font-size:12px;color:#c5e5e4}
@@ -133,7 +133,18 @@ dialog .primary{height:34px;width:auto;font-size:14px;min-width:76px}
 @media(prefers-reduced-motion:no-preference){#stagesRow .passed b{animation:pop .32s ease-out}@keyframes pop{50%{transform:scale(1.18)}}}
 
 #settings .updateRow{margin:10px 0 0;padding-left:4px;color:var(--sub);font-size:12px}
-#designCredit{margin-top:4px;text-align:center;font-size:11px;line-height:16px;letter-spacing:.3px;color:#87adbd}
+#designCredit{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:5px;color:#87adbd;font-size:11px;letter-spacing:.3px}
+#designCredit span{padding:0 10px}
+#designCredit button{background:none;color:var(--teal);font-size:12px;padding:0 10px;position:relative;height:32px}
+#designCredit button::before{content:"";position:absolute;left:0;height:11px;width:1px;background:var(--line)}
+#designCredit button:hover{background:#184353}
+#authorDialog{width:min(330px,calc(100vw - 24px));padding:18px}
+#authorDialog .row{margin:0 0 14px}
+#authorTitle{margin:0}
+#closeAuthor{font-size:21px;width:32px;height:32px;padding:0}
+#authorCode{display:block;width:100%;height:auto;aspect-ratio:1;max-height:calc(100dvh - 172px);object-fit:contain;background:white;border-radius:10px}
+#authorCode[hidden],#authorHint:empty{display:none}
+#authorHint{margin:13px 0 0;text-align:center;color:var(--sub);font-size:13px}
 #checkUpdate{height:27px;color:var(--teal);background:transparent;padding:0 4px;font-size:13px}
 #updates .row{justify-content:flex-end}
 #settings{margin-top:16px}

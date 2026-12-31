@@ -2,7 +2,7 @@
 const ranch=(()=>{
 const view=document.getElementById('meadow'), display=view.getContext('2d',{alpha:false});
 const stage=document.createElement('canvas'),ctx=stage.getContext('2d');
-stage.width=388;stage.height=192;ctx.scale(2,2);ctx.imageSmoothingEnabled=false;
+stage.width=388;stage.height=192;
 // The pasture keeps its own grid. Composite behind and in front of the pup
 // so its one-cell outline is never resampled by the pasture or by CSS.
 function composite(){
@@ -32,9 +32,13 @@ function tile(x,y,w,h,c,r=2){
 }
 const ink='#1d2132',milk='#fff8d9',shade='#c5c3b8',brown='#bd5b32',rust='#8a3e29',mane='#522737',pink='#fc9c83';
 const logo=['...ww.........ww...','..www.........www..','..kwkkkkkkkkkkkwk..','kkkkooowwwwwookkkkk','koakooowwwwooookapk','kkookkwwwwwwkkookkk','..kkowwwwwwwwwokk..','...kowkkwwwkkwok...','...kwwkkwwwkkwwk...','...kwwwwwwwwwwwk...','...kwwpppppppwwk...','...kkpppppppppkk...','....kppkpppkppk....','....kpppppppppk....','.....kkkkkkkkk.....','...................'];
-g=document.getElementById('logo').getContext('2d');
-logo.forEach((row,y)=>[...row].forEach((c,x)=>{if(c!=='.')rect(x,y,1,1,{k:'#0b111e',p:pink,a:'#ffa152',o:'#d76937',w:milk}[c])}));
-g=ctx;
+const badge=document.getElementById('logo');
+function drawLogo(){
+ g=badge.getContext('2d');
+ g.clearRect(0,0,badge.width,badge.height);
+ logo.forEach((row,y)=>[...row].forEach((c,x)=>{if(c!=='.')rect(x,y,1,1,{k:'#0b111e',p:pink,a:'#ffa152',o:'#d76937',w:milk}[c])}));
+ g=ctx
+}
 let mode='idle',night=false,moving=false,frame=0,last=0,t=0;
 
 // Distant ridges, fields and flowers are painted once, in the same pixel grid as the herd.
@@ -225,18 +229,63 @@ function bake(){
  }
  bunker();puttingGreen();landscapeArt();g=ctx
 }
-bake();
-reference.onload=()=>{bake();terrainKey='';weatherTerrain();paint()};
 // Hand-pixelled sprites, split into moving head, body and hooves.
 const colors={k:'#111b31',d:'#253049',m:'#374359',w:'#fff6da',b:'#eccdb6',p:'#ff9585',r:'#8b3d37',a:'#e79052',o:'#a45332',h:'#63372e',s:'#b4c1df',g:'#838eb2',y:'#ffd575',n:'#110f1b',e:'#101019'};
 const art={
  cow:['..kkkkkkkkkkkk','.kwwwwwmmmwwdk','kwwwwwmmmmwwdk','kwmmwwmmwwwddk','kwmmmwwwwwwwdk','kwwwwwwwwwwwbk','kbbbbbbbbbbbbk','.kkkkkkkkkkkk.'],
  head:['..k....k..','kkkkkkkkkk','kmkwwwwkdk','.kkwwwwkk.','.kwkwwkwk.','.kwwwwwwk.','.kppppppk.','.kprpprpk.','..kkkkkk..'],
- horse:['..kkkkkkkkkkk','.kaaaaaaaaaaok','kaaoooooooaaok','kaoooooooooook','kooooooooooook','koohhhooooohhk','khhhbbbbbbhhhk','.kkkkkkkkkkkk'],
- bridle:['.k..k....','kkkkkk...','kddkaaak.','kdkoaaak.','kdkoakawk','kdkooaawwkk','kkkooaawwwk','.kooaakkppk','.kooookkkk.','.koook....','.kook.....'],
+ horseHead:[
+  '...kk...kk',
+  '...klkkklk',
+  '...kaoollk',
+  '...klloook',
+  '..kllooookk',
+  '..kloeoookrk',
+  '.klloooookhk',
+  'kllloooookrhk',
+  'klkllooookkhk',
+  'klllkkkkookrhk',
+  '.kkk'
+ ],
+ horseLow:[
+  '....kk..kk',
+  '....klkkok',
+  '...klooookk',
+  '..kllooookrk',
+  '..kloeoookohk',
+  '.klloooookor',
+  '.kllooookk',
+  'kllloook',
+  'klklkkk',
+  'klllk',
+  '.kkk'
+ ],
+ horseTail:['kk','krk','khkk','khrk','.krk','.krk'],
+ horseRest:['..kkkkkkkkkkk','.kaaaaaaaaaook','kooooooooooook','kooooooooooook','kloooooooooook','kllooooooohhok','klllhhhhhhllhk','.kkkkkkkkkkkk'],
  sheep:['....kkk.kkk....','..kkwwwkwwwkk..','.kwwwwwwwwwwwk.','.kwwwwwwwwwwwk.','kwwwwwwwwwwwwbk','kwwwwwwwbwwwbbk','kwwbwwwbbbbbbbk','.kbbbbbbbbbbbk.','..kkbbbbbbbkk..','....kkkkkkk....'],
  lamb:['.kkkk..','kmmddkk','kdmdydk','kdddddk','.kkkkk.'],
 };
+// The near legs keep the coat color. The far legs pass behind them in shade.
+// Each half is drawn from the outer edge toward the belly. As the near
+// hind hoof swings forward, the near forehoof stays planted, and vice versa.
+colors.f='#877588';
+const cowBody=art.cow.slice(0,-2).map(row=>'.'+row+'.');
+const cowStride=[
+ ['.kwwwbbb','.kwwfkkk','kbwkffk.','kkk.kkk.'], // near pair spread
+ ['.kwwwbbb','.kwwfkkk','.kkkfk..','...kkk..'],
+ ['.kwwwbbb','..kwbfkk','..kkfk..','..kkk...'], // near hoof passes
+ ['.kwwwbbb','.kfkwbkk','.kfkkk..','.kkk....'],
+ ['.kwwwbbb','.kkfwwkk','kffkwbk.','kkk.kkk.'], // far pair spread
+ ['.kwwwbbb','.kkfwwkk','.kkkbk..','...kkk..'],
+ ['.kwwwbbb','..kwbfkk','..kbk...','..kkk...'], // far hoof passes
+ ['.kwwwbbb','.kwwkfkk','.kbkkk..','.kkk....']
+];
+function cowFrame(hind,fore){
+ return [...cowBody,...hind.map((row,i)=>row+[...fore[i]].reverse().join(''))];
+}
+const cowStand=['.kwwwbbb','.kwwkfkk','.kbk.fk.','.kkk.kk.'];
+art.standingCow=cowFrame(cowStand,cowStand);
+for(let i=0;i<8;i++)art['cowStep'+i]=cowFrame(cowStride[i],cowStride[(8-i)%8]);
 function sprite(key,x,y,swap={}){
  const rows=art[key];
  for(let j=0;j<rows.length;j++){
@@ -247,7 +296,7 @@ function sprite(key,x,y,swap={}){
 }
 const pasture=makePasture(()=>Math.random());
 // Eight keyed contact poses. Offsets are horizontal motion and toe lift.
-// Even at full gallop the same two-pixel feet stay tucked under the body.
+// Running adds lift to the entire sprite without stretching the legs.
 const gaitFrames=[[0,0],[-1,0],[-1,0],[-1,1],[0,1],[1,1],[1,0],[1,0]];
 function hoofPose(index,walking,running){
  const stride=walking?index&7:0;
@@ -274,24 +323,49 @@ function sheepFeet(pose){
   g.fillRect(x,length+.5,width,.5);
  }
 }
-function littleFeet(pose,kind){
- if(kind==='sheep'){sheepFeet(pose);return}
- for(const foot of [pose.feet[1],pose.feet[2],pose.feet[0],pose.feet[3]]){
-  const x=Math.min(4,Math.max(-6,foot.x));
-  rect(x,0,2,foot.y+2,foot.far?colors.d:colors.k);
-  if(!foot.far){
-    const sock=kind==='horse'?colors.a:colors.b;
-    if(foot.y)rect(x,foot.y,1,1,sock)
-  }
- }
+// Keep the hooves on the same ground line as the herd. The longer legs
+// grow from the haunch and shoulder, with the far pair in deeper shade.
+const horseRise=3;
+// Left-facing artwork. The shoulder meets the neck on the same grid.
+const chestnut={o:'#b56b36',a:'#cc803f',l:'#f4ca89',b:'#e9b876',h:'#71382a',r:'#954728',e:'#171521'};
+const horseBody=[
+ 'klooookkkkkkkk..',
+ 'kloooooaaaaaaok.',
+ 'klloooooooooook.',
+ 'klloooooooooook.',
+ 'klllooooooooook.',
+ 'klloohbbbbhoook.'
+];
+const horseStand=[
+ 'kookkhkk','kok.khk.','kok.khk.','kok.khk.','klk.krk.','kkk.kkk.'
+];
+const horseHaunch=[
+ '.kookhkk','.kokkhk.','kok.khk.','kok.khk.','klk.krk.','kkk.kkk.'
+];
+// Each half starts at the outer hip or shoulder. Tuck a swinging hoof
+// above the ground while the opposite hoof bears the horse's weight.
+const horseSteps=[
+ ['.koohkkk','.kokhk..','.kokhk..','kok.khk.','klk.khk.','kkk.kkk.'],
+ ['.koohkkk','.kokhk..','.kokhk..','.klkhk..','.kkkhk..','...kkk..'],
+ ['.kkookkk','..kokk..','..kok...','..kok...','..klk...','..kkk...'],
+ ['.khkookk','.khkok..','.khkok..','.khklk..','.khkkk..','.kkk....'],
+ ['.khkookk','.khkok..','.khkok..','khk.kok.','khk.klk.','kkk.kkk.'],
+ ['.khkookk','.khkok..','.khkok..','.khkok..','.kkklk..','...kkk..'],
+ ['.kkookkk','..kok...','..kok...','..kok...','..klk...','..kkk...'],
+ ['.koohkkk','.kokhk..','.kokhk..','.kokhk..','.klkkk..','.kkk....']
+];
+function horseFrame(fore,hind){
+ return [...horseBody,...fore.map((row,i)=>row+[...hind[i]].reverse().join(''))];
 }
+art.standingHorse=horseFrame(horseStand,horseHaunch);
+for(let i=0;i<8;i++)art['horseStep'+i]=horseFrame(horseSteps[(8-i)%8],horseSteps[i]);
 // The dog shares the pasture's pixel grid. Its head overlaps the shoulder,
 // with no separate neck that can stretch when the stride changes.
 pasture.setSitter(true);
 let feeding=false;
 const pup={
   // Dark folded ears and a cream muzzle. Faces the viewer when seated.
-  coat:{g:'#c38147',r:'#ed1a2d',a:'#f7c26b',o:'#e5a351',h:'#724830',b:'#f6d69a'},
+  coat:{g:'#c38147',f:'#9b6949',r:'#ed1a2d',a:'#f7c26b',o:'#e5a351',h:'#724830',b:'#f6d69a'},
   // 13 cells high at two screen points each, matching the 80% silhouette.
   face:[
    '.kk....kk',
@@ -326,16 +400,7 @@ const pup={
    '..kwbaaaaaok',
    '..kbbaaooook'
   ],
-  steps:[
-   ['..kwbkkkoook','..kwwk.kgaak','..kkkk.kkkkk'],
-   ['..kwwkkkoak','.kwwkk.kaak','.kkkk..kkkk'],
-   ['..kwwkkkoak','.kwwk..kaak','.kkkk..kkkk'],
-   ['..kwbkkkoak','..kwwk.kgak','..kkkk.kkkk'],
-   ['..kbbkkkoook','..kbwk..kaak','..kkkk..kkkk'],
-   ['..kbwwkkoook','..kgwwk..kaak','..kkkkk..kkkk'],
-   ['..kbwwkkkoak','...kwwk..kaak','...kkkk..kkkk'],
-   ['..kwbbkkoook','..kgwk..kaak','..kkkk..kkkk']
-  ],
+  planted:['..kwbkkkoook','..kwwk.kgaak','..kkkk.kkkkk'],
   rest:[
    '...kkkkkkkk',
    '..koaaaaaaok',
@@ -347,6 +412,23 @@ const pup={
   tail:['.k','khk','khk','kk'],
   tip:[10,4]
 };
+// The profile faces left before mirroring. From extension to collection,
+// the near forepaw and far hind paw support the body. Swap diagonals
+// on the return stroke. Keep the far paws shaded through the crossover.
+const pawCycle=[
+ ['.kwwkfk','kww.kf.','kkk.kk.'],
+ ['..kwkfk','.kwkkk.','.kkk...'],
+ ['..kwwkk','..kwk..','..kkk..'],
+ ['..kfwwk','..kkwk.','...kkk.'],
+ ['..kfwwk','kff.kwk','kkk.kk.'],
+ ['..kfwwk','.kfkkk.','.kkk...'],
+ ['..kfwkk','..kfk..','..kkk..'],
+ ['..kwkfk','..kkfk.','...kkk.']
+];
+pup.steps=pawCycle.map((front,i)=>front.map((row,y)=>{
+ const hind=pawCycle[(8-i)%8][y];
+ return row+[...hind].reverse().join('').replaceAll('w','a');
+}));
 // The bowl and the dog's paws share the same integer grid.
 function bowl(full){
  oval(9,0,5,1,'#215e49aa');
@@ -382,7 +464,7 @@ function puppy(a,phase,asleep,blink,pose,eating){
  }else if(eating||walk){
   paint(dog.tail,dog.tip[0],dog.tip[1]+wag);
   paint(dog.back,0,6);
-  paint(dog.steps[eating?0:pose.stride],0,10);
+  paint(eating?dog.planted:dog.steps[pose.stride],0,10);
   // Keep the feet planted and dip the muzzle into the bowl.
   if(eating){
    const dip=moving?round((1+sin(phase*4.2))*1.5):2;
@@ -482,20 +564,20 @@ function barn(){
   rect(x+6,y+7,3,1,'#f8ad3e')
  }
 }
-function animal(a){
+function animal(a,rolling=false){
  const {kind,x,y,facing,id}=a;
- const eat=mode==='lunch',atBowl=eat&&kind==='dog'&&a.action==='wait';
+ const eat=!rolling&&mode==='lunch',atBowl=eat&&kind==='dog'&&a.action==='wait';
  const asleep=(mode==='rest'&&a.awake<=0&&a.action==='wait')||(atBowl&&!feeding);
  const phase=t*(kind==='dog'?1.18:.91)+id*.91;
  const sheep=kind==='sheep',horse=kind==='horse',dog=kind==='dog';
  const walk=a.speed>0;
  const pose=hoofPose(floor(a.stride*4/PI),walk,a.speed>14);
- const graze=!dog&&!asleep&&!walk&&(eat||(!horse&&sin(phase*.77)>.92));
+ const graze=!rolling&&!dog&&!asleep&&!walk&&(eat||(!horse&&sin(phase*.77)>.92));
  const breath=asleep&&mode==='rest'&&moving&&sin(phase*1.65)>.66?-1:0;
- const head=graze?(horse?5:sheep?2:4)+round(sin(phase*4)):breath;
+ const head=graze?(horse?8:sheep?2:4)+round(sin(phase*4)):breath;
  const blink=asleep||moving&&phase%6>5.85;
  const swap=id===1?{m:'#aa5538',d:'#934533'}:id===4?{w:'#e1e3f6',b:'#9aa9ce'}:{};
- const nativePup=dog;
+ const nativePup=dog&&!rolling;
  if(nativePup){
   composite();g=display;g.save();
   g.translate(round(x*view.width/194),round(y*view.height/96));
@@ -504,16 +586,25 @@ function animal(a){
   g.save();g.translate(round(x),round(y));g.scale(facing,1)
  }
  const sheltered=pasture.indoors;
- const inSand=((x-32)/28)**2+((y-78)/7)**2<1;
- oval(0,0,nativePup?7:sheep||dog?8:10,1,sheltered?'#6a352dbb':wx.snow?'#688cb3b8':inSand?'#dba36f':'#215e49a8');
- rect(-6,1,12,1,sheltered?'#89412d':wx.snow?'#779ec0':inSand?'#b9855a':'#226950');
+ const radius=nativePup?7:sheep?8:10;
+ if(sheltered){
+  oval(0,0,radius,1,'#6a352dbb');
+  rect(-6,1,12,1,'#89412d');
+ }else if(!rolling){
+  // Let each ground pixel show through, even when the hooves straddle the bunker.
+  // Even widths keep the shadow centered when the sprite turns.
+  const edge=radius-3;
+  rect(-edge,-1,edge*2,1,'#10162832');
+  rect(-radius,0,radius*2,1,'#10162848');
+  rect(-edge,0,edge*2,1,'#10162824');
+  rect(-edge,1,edge*2,1,'#10162829');
+ }
  // A hop translates the entire sprite. The silhouette cannot stretch.
- g.translate(0,asleep?0:-2-pose.hop);
- if(!asleep&&!dog)littleFeet(pose,kind);
+ g.translate(0,asleep?0:-2-pose.hop-(horse?horseRise:0));
+ if(!asleep&&sheep)sheepFeet(pose);
  const wag=asleep?0:round(sin(phase*3));
- if(!sheep&&!dog){
-  line(-6,-6,-9,-3+wag,colors.k,horse?3:1);rect(-10,-3+wag,horse?3:2,horse?4:2,colors.k);
-  if(horse)rect(-9,-3+wag,1,3,'#63322c')
+ if(kind==='cow'){
+  line(-6,-6,-9,-3+wag,colors.k);rect(-10,-3+wag,2,2,colors.k)
  }
  if(sheep){
   sprite('sheep',-8,-9,swap);sprite('lamb',3,-7+head,blink?{y:colors.k}:{});
@@ -524,12 +615,20 @@ function animal(a){
    g.translate(0,asleep?0:2);bowl(feeding)
   }
  }else if(horse){
-  sprite('horse',-7,-7);
-  sprite('bridle',2,-12+head+(asleep?2:0));
-  if(asleep)rect(6,-6+head,2,1,mane);
-  else if(blink)rect(7,-8+head,1,1,colors.o)
+  g.scale(-1,1);
+  const body=asleep?'horseRest':walk?'horseStep'+pose.stride:'standingHorse';
+  const tail=asleep?-7:-6;
+  sprite('horseTail',5,tail,chestnut);
+  const tip=asleep?-2:1;
+  line(7,tail+5,9+wag,tip,colors.k,3);
+  line(8,tail+6,10+wag,tip+1,chestnut.h);
+  sprite(body,asleep?-7:-8,asleep?-7:-6,chestnut);
+  const y=asleep?-10+head:graze?-15+head:-16;
+  sprite(asleep||graze?'horseLow':'horseHead',-13,y,chestnut);
+  if(blink)rect(-8,y+(asleep||graze?4:5),asleep?2:1,1,asleep?colors.k:chestnut.o)
  }else{
-  sprite('cow',-7,-7,swap);
+  const body=asleep?'cow':walk?'cowStep'+pose.stride:'standingCow';
+  sprite(body,asleep?-7:-8,-7,swap);
   sprite('head',1,-11+head+(asleep?2:0),swap);
   if(asleep){
    rect(3,-5+head,2,1,mane);rect(7,-5+head,2,1,mane)
@@ -537,11 +636,11 @@ function animal(a){
  }
  g.restore();
  if(nativePup)g=ctx;
- if(!sheltered&&wx.cold>.68&&!dog&&!asleep&&!walk&&!graze){
+ if(!rolling&&!sheltered&&wx.cold>.68&&!dog&&!asleep&&!walk&&!graze){
   const puff=(t*.42+id*.31)%1;
   if(puff<.52){
    g.globalAlpha=sin(puff*PI/.52)*.76;
-   const px=x+facing*(12+puff*8)+puff*wind*.16,py=y-(horse?10:sheep?5:6)-puff*7;
+   const px=x+facing*(12+puff*8)+puff*wind*.16,py=y-(horse?10+horseRise:sheep?5:6)-puff*7;
    oval(px,py,1+round(3*puff),1,'#eefbff');
    rect(px+facing,py-2,2,1,'#ffffff');
    g.globalAlpha=1
@@ -550,7 +649,129 @@ function animal(a){
  if(asleep&&(id===0||id===2||id===8)){
   const u=x+(sheltered?(dog?6:-3):7),v=y-(sheltered?(dog?12:14):16)+round(sin(phase));rect(u,v,4,1,milk);line(u+3,v,u,v+3,milk);rect(u,v+3,4,1,milk);
  }else if(a.alert>0){
-  const top=y-(sheep?17:21);rect(x-1,top,3,5,colors.k);rect(x,top,1,4,'#ffe66e');rect(x,top+6,1,1,'#fff9b8')
+  const top=y-(sheep?17:horse?23+horseRise:21);rect(x-1,top,3,5,colors.k);rect(x,top,1,4,'#ffe66e');rect(x,top+6,1,1,'#fff9b8')
+ }
+}
+// Assemble the passengers on the same integer pixel grid as the landscape.
+// Only the suspended chassis rocks. The tires and their shadow stay planted.
+const cartCanvas=document.createElement('canvas'),rollCanvas=document.createElement('canvas');
+cartCanvas.width=72;cartCanvas.height=56;
+rollCanvas.width=rollCanvas.height=40;
+art.woolFace=[
+ '...kkkkk...','..kwwwwwk..','.kwwwwwwwk.',
+ 'kwwkkkkkwwk','kwkdddddkwk','kkkdydydkkk',
+ '.kkdddddkk.','..kkkmkkk..','...kkkkk...'
+];
+art.driver=pup.face;
+const steel='#495566',rim='#839093',cream='#e2dcc4',paintwork='#aaa997',shadeMetal='#767e80';
+function tire(x){
+ tile(x-5,55,10,10,colors.k);
+ tile(x-4,56,8,8,colors.d);
+ tile(x-3,57,6,6,steel,1);
+ rect(x-2,57,3,1,rim);rect(x-2,59,3,3,paintwork);rect(x-1,59,1,2,cream);
+ const phase=-pasture.cart.distance/4;
+ rect(x-1+round(2*cos(phase)),60+round(2*sin(phase)),1,1,rim)
+}
+function passenger({id,seatX:sx,seatY:sy}){
+ const bob=sin(t*2.8+id*2.4)>.91?-1:0;
+ const blink=moving&&(t+.43+id*1.79)%4.6<.13;
+ const x=sx+round(pasture.cart.tilt*(id%2?6:4)),y=sy+bob;
+ if(id<2){
+  tile(x-5,y+2,11,8,colors.k);
+  rect(x-4,y+3,9,6,milk);rect(x+1,y+4,4,3,id?brown:colors.m);
+  sprite('head',x-5,y-4,id?{m:'#ab5234',d:'#904127'}:{});
+  if(blink)rect(x-2,y,4,1,milk)
+ }else if(id===2){
+  rect(x-2,y,7,10,colors.k);rect(x-1,y+1,5,8,chestnut.o);
+  sprite('horseHead',x-7,y-5,chestnut);
+  if(blink)rect(x-2,y,1,1,chestnut.o)
+ }else if(id===8){
+  tile(x-4,y+1,9,8,colors.k);rect(x-3,y+2,7,5,pup.coat.a);
+  sprite('driver',x-5,y-4,pup.coat);
+  if(blink)rect(x-2,y-1,4,1,pup.coat.a)
+ }else{
+  tile(x-5,y,11,8,colors.k);rect(x-4,y+1,9,6,id===4?'#939dbe':'#ebd9bb');
+  sprite('woolFace',x-5,y-4,{w:id===4?'#e0e4fc':'#fff1cf',y:blink?colors.d:colors.y})
+ }
+}
+function rainCart(out){
+ const cart=pasture.cart,angle=cart.tilt;
+ const aboard=id=>!out[id];
+ g.save();g.translate(cart.x,cart.y);g.scale(cart.mirror,1);g.translate(-155,-64);
+ oval(155,64,28,2,'#0d263879');oval(155,64,21,1,'#08192f7d');
+ tile(132,56,9,8,colors.k);rect(136,59,39,3,colors.k);
+ const stageContext=g;
+ g=cartCanvas.getContext('2d');
+ g.clearRect(0,0,72,56);g.save();g.translate(-120,-14);
+ // Open cabin, far pillars, dark bench and two sloping windshield supports.
+ rect(136,30,41,22,'#122b4388');
+ rect(136,31,7,18,'#84d3de54');rect(141,31,1,13,'#bbf0f1a6');
+ rect(138,36,1,6,'#bfeff54f');rect(137,42,1,3,'#bfeff54f');
+ for(const x of [143,162,176]){
+  rect(x,28,2,19,colors.k);rect(x,29,1,15,steel)
+ }
+ tile(144,43,31,10,colors.k);tile(145,44,29,7,'#75483b');
+ rect(146,44,26,1,'#b07e50');rect(167,46,2,5,'#482e30');
+ line(136,29,133,51,colors.k,2);line(136,30,133,50,steel);
+ rect(176,29,2,23,colors.k);rect(177,30,1,19,steel);
+ // A shallow ivory canopy, with water collecting along the lip.
+ tile(133,25,47,6,colors.k);rect(139,24,35,1,colors.k);
+ rect(134,27,45,3,paintwork);rect(136,26,41,3,cream);rect(140,25,33,2,'#ffefd0');
+ rect(140,26,17,1,'#fff9df');rect(160,28,14,1,'#cecbb8');
+ rect(135,29,43,1,shadeMetal);rect(135,28,8,1,'#fff4cf');
+ for(const x of [134,178]){
+  const p=(t*1.4+x*.21)%1;
+  rect(x,30,1,2,'#85ccdd');rect(x,31+floor(p*p*20),1,2,'#bcf2ff');
+ }
+ for(const id of [0,1,2,3,5,4,8])if(aboard(id))passenger(cart.routes[id]);
+ // Steering wheel in front of the red collar.
+ line(145,52,144,49,colors.k,2);
+ tile(140,48,8,6,colors.k);rect(142,49,4,1,rim);rect(142,50,4,2,'#806c50');
+ if(aboard(8))rect(147,51,2,2,'#ffe7b2');
+ tile(130,51,51,10,colors.k);
+ rect(131,52,22,7,paintwork);rect(132,52,20,2,cream);
+ rect(131,58,21,1,shadeMetal);rect(151,53,2,5,shadeMetal);
+ rect(154,54,24,4,paintwork);rect(155,54,21,1,cream);
+ rect(155,58,16,1,shadeMetal);rect(155,60,14,1,steel);
+ tile(171,51,10,7,colors.k);rect(172,52,8,5,paintwork);rect(173,52,6,1,cream);
+ for(const x of [133,143]){
+  rect(x-1,54,6,4,'#897c59');rect(x,54,4,3,'#ffdc78');rect(x,54,3,2,'#fff9c9')
+ }
+ rect(130,59,14,2,colors.k);rect(131,59,11,1,steel);
+ for(const x of [149,175]){
+  tile(x-5,56,10,5,colors.k);rect(x-3,55,6,1,steel);
+ }
+ for(const id of [7,6])if(aboard(id)){
+  const seat=cart.routes[id];
+  passenger(seat);
+  for(const dx of [-5,3])rect(seat.seatX+dx,55,2,2,colors.k)
+ }
+ g.restore();g=stageContext;
+ g.save();g.translate(155,59);g.rotate(angle);g.drawImage(cartCanvas,-35,-45);g.restore();
+ tire(149);tire(175);
+ if(!cart.spilling){
+  const u=(cart.distance*.24)%1;
+  rect(179+u*4,63-3*sin(u*PI),2,1,'#aff3fcaa');
+  rect(179+u*6,64-2*sin(u*PI),1,1,'#bcf6fcaa')
+ }
+ g.restore()
+}
+// Render a rider's normal gait to a small transparent buffer, then roll it
+// about its torso. The shadow and spray follow the ground, not the arc.
+function tumblingAnimal(a){
+ const x=round(a.x),y=round(a.y),r=round(8-a.rise*.16);
+ oval(x,y,r,1,'#14213459');
+ const frame=g;
+ g=rollCanvas.getContext('2d');g.clearRect(0,0,40,40);
+ animal({...a,kind:pasture.all[a.id].kind,x:20,y:30,action:'scramble'},true);
+ g=frame;g.save();g.translate(x,y-8-round(a.rise));g.rotate(a.angle);
+ g.drawImage(rollCanvas,-20,-22);g.restore();
+ const u=a.splash;
+ if(u>0&&u<1){
+  for(const side of [-1,1]){
+   const dx=side*(4+round(8*u)),dy=round(5*4*u*(1-u));
+   rect(x+dx,y-dy,2,1,'#caf6ff');rect(x+dx+side*2,y-dy+2,1,1,'#7acee4')
+  }
  }
 }
 let wx=pastureWeather(null);
@@ -578,6 +799,7 @@ function atmosphere(seconds,report,enabled,city,offset){
  night=darkness>.55;
  wx=pastureWeather(current);
  ({rain,fog,cover,wind}=wx);
+ pasture.cart.shelter(rain>0&&!pasture.indoors);
  weatherTerrain();
  sunsetGlow=clamp01(1-Math.abs(distance-6)/86)*(1-cover*.6);
  const mood=darkness>.74?'夜间':distance<60?(morning?'晨光':'晚霞'):'白天';
@@ -615,7 +837,7 @@ terrain.width=388;terrain.height=192;
 let terrainKey='';
 function weatherTerrain(){
  const {heat,cold,frost,snow,rain}=wx;
- const key=[heat,cold,frost,snow,rain].join(':');
+ const key=[heat,cold,frost,snow,rain,pasture.cart.active].join(':');
  if(terrainKey===key)return;
  terrainKey=key;
  const saved=g;
@@ -623,6 +845,15 @@ function weatherTerrain(){
  g.setTransform(2,0,0,2,0,0);
  g.clearRect(0,0,194,96);
  g.drawImage(field,0,0,194,96);
+ if(pasture.cart.active){
+  // The background sheet includes a parked cart. Extend the adjacent
+  // hillside across that spot while its animated counterpart is out.
+  g.clearRect(150,27,32,25);
+  g.save();g.translate(300,0);g.scale(-1,1);
+  g.drawImage(field,236,54,64,50,118,27,32,25);
+  g.restore();
+  pine(182,42,15);pine(178,43,11)
+ }
  g.save();
  g.globalCompositeOperation='source-atop';
  if(cold)rect(0,0,194,96,'rgba(104,190,228,'+cold*.39+')');
@@ -781,7 +1012,24 @@ function insects(){
  }
  g.restore()
 }
-function paint(){
+const surfaces=[badge,field,sky,terrain,stage,view,cartCanvas,rollCanvas];
+const contexts=surfaces.map(canvas=>canvas.getContext('2d'));
+let layersDirty=true,skyArgs;
+function paint(updateSky=false){
+ // WebKit can reset a canvas without a resize. Smoothing reverts to true
+ // on reset, so we can detect a lost cache without reading back pixels.
+ if(contexts.some(c=>c.isContextLost?.())){layersDirty=true;return}
+ const rebuild=layersDirty||contexts.some(c=>c.imageSmoothingEnabled);
+ g=ctx;
+ ctx.setTransform(2,0,0,2,0,0);
+ if(rebuild){
+  for(const c of contexts)c.imageSmoothingEnabled=false;
+  ctx.clearRect(0,0,194,96);
+  drawLogo();bake();terrainKey='';
+ }
+ if((rebuild||updateSky)&&skyArgs)atmosphere(...skyArgs);
+ else if(rebuild)weatherTerrain();
+ layersDirty=false;
  g.drawImage(sky,0,0);
  if(night){
   g.globalAlpha=darkness*(1-cover**2);seed=183;
@@ -820,13 +1068,22 @@ function paint(){
   rect(0,14,194,82,shade);
  }
  airEffects();
- if(night||rain||wx.snow){rect(153,45,2,1,'#fff7bb');rect(159,46,2,1,'#ffdf85')}
- for(const p of pasture.dust)rect(p.x,p.y,p.life>.18?2:1,1,rain?'#a6dcec':wx.snow?'#ffffff':'#ffe1a2');
+ if(!pasture.cart.active&&(night||rain||wx.snow)){rect(153,45,2,1,'#fff7bb');rect(159,46,2,1,'#ffdf85')}
+ if(!pasture.cart.active)for(const p of pasture.dust)rect(p.x,p.y,p.life>.18?2:1,1,rain?'#a6dcec':wx.snow?'#ffffff':'#ffe1a2');
  const sorted=pasture.ordered();
  if(pasture.indoors){
   precipitation();
   barn();
   for(const a of sorted)animal(a);
+ }else if(pasture.cart.active){
+  const cart=pasture.cart,out=cart.routes.map(cart.rider);
+  precipitation();
+  rainCart(out);
+  const riders=out.filter(Boolean).sort((a,b)=>a.y-b.y);
+  for(const a of riders)if(a.y<84)tumblingAnimal(a);
+  flag();
+  for(const a of riders)if(a.y>=84)tumblingAnimal(a);
+  groundhog()
  }else{
   for(const a of sorted)if(a.y<84)animal(a);
   flag();
@@ -834,9 +1091,17 @@ function paint(){
   groundhog();
  }
  insects();
- if(!pasture.indoors)precipitation();
+ if(!pasture.indoors&&!pasture.cart.active)precipitation();
  composite()
 }
+function restoreLayers(){
+ layersDirty=true;
+ fitView();paint()
+}
+for(const canvas of surfaces)canvas.addEventListener('contextrestored',restoreLayers);
+reference.onload=restoreLayers;
+window.addEventListener('pageshow',restoreLayers);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)restoreLayers()});
 new ResizeObserver(()=>{fitView();paint()}).observe(view);
 function loop(now){
  if(!moving)return;
@@ -856,12 +1121,16 @@ view.onclick=e=>{
 
 return {
  show(next,animate,seconds,report,enabled,city,offset,food){
-  view.title=next==='rest'?'动物们在棚里睡觉，点一下会醒来':next==='idle'?'动物们正在棚里散步，上班打卡后去草地':'点动物互动，点旗杆有机会遇到土拨鼠';
+  if(next==='rest')view.title='动物们在棚里睡觉，点一下会醒来';
+  else if(next==='idle')view.title='动物们正在棚里散步，上班打卡后去草地';
+  else view.removeAttribute('title');
   mode=next;feeding=food;pasture.setMode(mode);
-  atmosphere(seconds,report,enabled,city,offset);
-  view.setAttribute('aria-label','高尔夫牧场 · '+document.getElementById('weatherLabel').textContent+' · '+({idle:'动物们在牲口棚里散步',work:'散步中',lunch:feeding?'小黑耳正在吃饭':'小黑耳在食盆旁午睡',home:'可以收工',rest:'动物们在牲口棚里睡觉'}[mode]));
+  skyArgs=[seconds,report,enabled,city,offset];
+  if(!moving&&animate)layersDirty=true;
+  if(!animate&&pasture.cart.active)pasture.cart.reset();
   if(moving!==animate){moving=animate;cancelAnimationFrame(frame);last=0;if(moving)frame=requestAnimationFrame(loop)}
-  paint()
+  paint(true);
+  view.setAttribute('aria-label','高尔夫牧场 · '+document.getElementById('weatherLabel').textContent+' · '+(pasture.cart.active?'动物们挤在高尔夫球车里躲雨':{idle:'动物们在牲口棚里散步',work:'散步中',lunch:feeding?'小黑耳正在吃饭':'小黑耳在食盆旁午睡',home:'可以收工',rest:'动物们在牲口棚里睡觉'}[mode]));
  }
 };
 })();

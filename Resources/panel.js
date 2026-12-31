@@ -7,6 +7,22 @@ const duration = t => Math.floor(t/60)+' 小时 '+pad(t%60)+' 分';
 const {floor,min,max} = Math;
 let state, page='today', month, editDay, nextAction, noticeTimer, ready=false;
 ready=true;
+// WebKit targets the dialog itself for both the backdrop and its inner padding.
+for(const dialog of document.querySelectorAll('dialog')){
+ let startedOutside=false;
+ function onBackdrop(e){
+  if(e.target!==dialog)return false;
+  const r=dialog.getBoundingClientRect();
+  return e.clientX<r.left||e.clientX>=r.right||e.clientY<r.top||e.clientY>=r.bottom;
+ }
+ dialog.addEventListener('pointerdown',e=>{startedOutside=e.isPrimary&&e.button===0&&onBackdrop(e)});
+ dialog.addEventListener('pointercancel',()=>{startedOutside=false});
+ dialog.addEventListener('click',e=>{
+  if(startedOutside&&onBackdrop(e))dialog.close();
+  startedOutside=false;
+ });
+}
+
 function scene(){
  if(!state)return;
  const row=state.book.days[state.key];
@@ -103,6 +119,28 @@ function updateResult(text){
  $('checkUpdate').disabled=false;
  $('updateInfo').textContent=text+' · 当前 '+state.version
 }
+// Use the original QR images, without re-encoding their contents.
+async function showAuthorCode(kind,title,file){
+ const dialog=$('authorDialog'),img=$('authorCode'),hint=$('authorHint');
+ $('authorTitle').textContent=title;
+ img.hidden=true;img.alt=title+'微信二维码';
+ hint.textContent='正在加载…';
+ dialog.dataset.kind=kind;
+ dialog.showModal();
+ try{
+  const src=window.phoneApp?await phoneApp.authorCode(kind):file;
+  if(!dialog.open||dialog.dataset.kind!==kind)return;
+  img.src=src;await img.decode();
+  if(!dialog.open||dialog.dataset.kind!==kind)return;
+  img.hidden=false;
+  hint.textContent=kind==='reward'?'微信扫码打赏，感谢支持':'微信扫码添加好友';
+ }catch{
+  if(dialog.open&&dialog.dataset.kind===kind)hint.textContent=window.phoneApp?'请连接已配对的电脑后重试':'二维码加载失败，请重新打开';
+ }
+}
+$('authorReward').onclick=()=>showAuthorCode('reward','打赏作者','author-reward.png');
+$('authorContact').onclick=()=>showAuthorCode('contact','联系作者','author-contact.png');
+$('closeAuthor').onclick=()=>$('authorDialog').close();
 $('dismissUpdate').onclick=()=>$('updates').close();
 $('releases').onclick=()=>send('releases');
 function renderPlan(r){
@@ -516,7 +554,7 @@ function edit(key,out=false,leaveMode=false){
 // Text inputs keep an empty time visibly empty in macOS WebKit.
 function readClock(el){
  const raw=el.value.trim();
- if(!raw)return null;
+ if(!raw||raw==='--:--')return null;
  const match=/^(\d{1,2})[:：]?(\d{2})$/.exec(raw);
  if(!match)return NaN;
  const h=Number(match[1]),m=Number(match[2]);
@@ -546,9 +584,81 @@ function editFeedback(){
  }
  $('detail').textContent=detail;
 }
+// Keep four editable digit slots around a fixed separator on the phone.
+function maskClock(field){
+ field.removeAttribute('maxlength'); // The mask itself already fills all five positions.
+ const empty='--:--';
+ const slot=i=>i>2?i-1:i;
+ function show(digits,index){
+  field.value=digits.slice(0,2)+':'+digits.slice(2);
+  const caret=index>=2?index+1:index;
+  field.setSelectionRange(caret,caret);
+  editFeedback();
+ }
+ // Touch WebKit places the caret after focus. Select on the first tap only.
+ let firstTap=false;
+ field.onpointerdown=()=>{firstTap=document.activeElement!==field};
+ field.onclick=()=>{
+  if(firstTap)setTimeout(()=>{if(firstTap&&document.activeElement===field)field.select();firstTap=false},0);
+ };
+ field.onfocus=()=>{
+  if(!field.value)field.value=empty;
+  field.select();
+ };
+ field.onpaste=e=>{
+  const text=e.clipboardData?.getData('text/plain');
+  if(!text)return;
+  e.preventDefault();
+  const n=readClock({value:text});
+  if(Number.isFinite(n))show(time(n).replace(':',''),4);
+ };
+ field.addEventListener('beforeinput',e=>{
+  if(firstTap&&field.selectionStart===field.selectionEnd)field.select();
+  firstTap=false;
+  if(!e.cancelable||e.isComposing)return;
+  const deleting=e.inputType.startsWith('delete');
+  if(!deleting&&e.data==null)return;
+  e.preventDefault();
+  let from=slot(field.selectionStart),to=slot(field.selectionEnd);
+  const digits=(field.value||empty).replace(':','').split('');
+  if(deleting){
+   if(from===to){
+    if(e.inputType.endsWith('Forward'))to=Math.min(4,to+1);
+    else from=Math.max(0,from-1);
+   }
+   digits.fill('-',from,to);
+  }else{
+   let text=e.data.trim().replace('：',':');
+   if(text===':'&&from===2){show(digits.join(''),2);return}
+   if(!/^\d{1,4}$|^\d{1,2}:\d{2}$/.test(text))return;
+   text=text.replace(':','');
+   if(text.length>=3){from=0;to=4;text=text.padStart(4,'0')}
+   // A tap on a blank slot should never skip an earlier, unfilled digit.
+   const gap=digits.indexOf('-');
+   if(gap>=0&&from===to)from=to=Math.min(from,gap);
+   if(from+text.length>4)return;
+   digits.fill('-',from,to);
+   for(const n of text)digits[from++]=n;
+  }
+  show(digits.join(''),from);
+ });
+ // WebKit can insert pasted or autofilled values without a cancelable beforeinput.
+ field.oninput=()=>{
+  const raw=field.value.trim();
+  const n=readClock(field);
+  if(Number.isFinite(n))field.value=time(n);
+  else if(/^\d{0,4}$/.test(raw))return show(raw.padEnd(4,'-'),raw.length);
+  else if(!/^[\d-]{2}:[\d-]{2}$/.test(raw))return show('----',0);
+  editFeedback();
+ };
+ field.addEventListener('blur',()=>{if(field.value===empty)field.value=''});
+}
 for(const field of [$('a'),$('z')]){
- field.onfocus=()=>field.select();
- field.oninput=editFeedback;
+ if(document.documentElement.classList.contains('phone'))maskClock(field);
+ else{
+  field.onfocus=()=>field.select();
+  field.oninput=editFeedback;
+ }
  field.onblur=()=>{
   const value=parse(field);
   if(Number.isFinite(value))field.value=time(value);

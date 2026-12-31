@@ -202,13 +202,21 @@ extension RanchDiary {
                 try await Task.sleep(for:.milliseconds(180))
                 try await check("""
                   window.scrollY>0 && $('settings').lastElementChild===$('designCredit') &&
-                  $('designCredit').textContent==='Designed by CB' &&
+                  $('designCredit').querySelector('span').textContent==='Designed by CB' &&
+                  $('authorReward').textContent==='打赏作者' && $('authorContact').textContent==='联系作者' &&
                   $('checkUpdate').getBoundingClientRect().top>$('quit').getBoundingClientRect().bottom &&
                   $('designCredit').getBoundingClientRect().top>$('checkUpdate').getBoundingClientRect().bottom &&
                   $('designCredit').getBoundingClientRect().bottom<=innerHeight &&
                   document.querySelector('header').getBoundingClientRect().top>=0
                 """)
                 try await capture("small")
+                for name in ["Reward","Contact"] {
+                    try await check("$('author\(name)').click();$('authorDialog').open")
+                    try await Task.sleep(for:.milliseconds(160))
+                    try await check("!$('authorCode').hidden && $('authorCode').naturalWidth>0 && $('authorDialog').scrollWidth===$('authorDialog').clientWidth")
+                    try await capture("author"+name)
+                    try await check("$('closeAuthor').click();!$('authorDialog').open")
+                }
                 previewHeightLimit=nil
                 try await check("window.scrollTo(0,0);true")
                 fitPanel()

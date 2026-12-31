@@ -128,3 +128,52 @@ for(const mode of ['work','home','lunch']){
  s.setMode('rest');assert.equal(s.marmot.elapsed,null);
 }
 console.log('PASS flag, pole, peek, sprint, exit and reset');
+
+// The same hit target follows the rolling cart through both turns. Dry
+// positions must stay intact while the weather animation owns the riders.
+for(const frames of [0,375,750,1110,1515]){
+ const s=make(),c=s.cart;
+ const original=s.all.map(a=>[a.x,a.y]);
+ c.shelter(true);
+ advance(s,frames);
+ assert.equal(c.mirror,frames>750?-1:1);
+ const tap=t=>s.click(c.x,c.y-18,t);
+ assert.equal(tap(0),'rock');
+ advance(s,4);assert(Math.abs(c.tilt)>.02);
+ advance(s,75);assert(!c.spilling);
+ assert.equal(tap(2),'rock');
+ assert.equal(tap(2.28),'rock');
+ assert.equal(tap(2.52),'spill');
+ const stopped=c.x,seen=new Set(),running=new Set();
+ assert.equal(c.routes.filter(r=>c.rider(r)).length,9,'all riders leave on the same tap');
+ for(const seat of c.routes){
+  assert(seat.seatX-6>=133 && seat.seatX+6<=179,'rider fits under the roof');
+ }
+ for(const route of c.routes){
+  assert(Math.abs(route.x-route.sx)<=15.01,'land within one body length of the seat');
+  assert(Math.abs(route.x-stopped)<=31.5&&route.y-c.y>=0&&route.y-c.y<=18);
+ }
+ for(let i=0;c.spilling;i++){
+  assert(i<200);
+  assert.equal(c.x,stopped);
+  assert.equal(tap(3+i/40),undefined);
+  const riders=c.routes.map(c.rider).filter(Boolean);
+  if(i===1)assert(riders.length===9&&riders.every(r=>r.angle!==0),'all nine start rolling together');
+  if(i===19)assert(riders.length===9&&riders.every(r=>r.angle===0&&r.splash>0),'all nine land together');
+  for(const r of riders){
+   seen.add(r.id);
+   assert(Math.abs(r.x-stopped)<=31.5&&r.y-r.rise>=c.routes[r.id].sy+3);
+   if(r.speed>0)running.add(r.id);
+   assert(r.x>=9&&r.x<=185&&r.y<=90&&r.y-r.rise>=20)
+  }
+  s.step(.025)
+ }
+ assert.equal(seen.size,9);assert.equal(running.size,9);
+ assert(c.routes.every(r=>c.rider(r)===null));
+ advance(s,60);assert.notEqual(c.x,stopped);
+ assert.deepEqual(s.all.map(a=>[a.x,a.y]),original);
+ tap(12);tap(12.1);tap(12.2);assert(c.spilling);
+ c.shelter(false);assert(!c.active&&!c.spilling);
+ c.shelter(true);s.setMode('rest');assert(!c.active&&s.indoors);
+}
+console.log('PASS moving rain cart, tap timer, nine rolls and returns, dry and barn recovery');
