@@ -7,3 +7,5 @@ swiftc Sources/Attendance.swift Sources/SyncEngine.swift Sources/RecordImport.sw
 "$tmp/check"
 swiftc Sources/Attendance.swift Sources/SyncEngine.swift Sources/RecordImport.swift Sources/Weather.swift Tests/WeatherFeed.swift -o "$tmp/weather"
 "$tmp/weather"
+swiftc Sources/Updates.swift Tests/ReleaseLookup.swift -o "$tmp/updates"
+"$tmp/updates"
