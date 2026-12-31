@@ -9,8 +9,11 @@ let tls=try LANIdentity(folder:dir,host:"localhost")
 let ledger=try Ledger(dir.appendingPathComponent("fixture.json"))
 var server=try LANServer(tls,folder:dir,ledger:ledger,resources:URL(fileURLWithPath:"Resources"))
 server.weather={
-    guard let data=try? Data(contentsOf:dir.appendingPathComponent("test-weather.json")) else {return nil}
-    return try? JSONDecoder().decode(CityWeather.self,from:data)
+    if FileManager.default.fileExists(atPath:dir.appendingPathComponent("weather-pending").path) {
+        return (nil,true)
+    }
+    guard let data=try? Data(contentsOf:dir.appendingPathComponent("test-weather.json")) else {return (nil,false)}
+    return (try? JSONDecoder().decode(CityWeather.self,from:data),false)
 }
 server.status={ value in
     print(value)

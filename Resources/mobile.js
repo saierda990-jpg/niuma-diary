@@ -2,7 +2,7 @@
 if(location.protocol==='https:'){
  document.documentElement.classList.add('phone');
  window.phoneApp=(()=>{
-  const appVersion='1.5.3';
+  const appVersion='1.5.4';
   const db='niuma-phone-v1', tokenKey='niuma-device';
   let saved,raw,busy=false,online=false,reason='',clockStamp='',offlineReady=false;
   const stamp=n=>String(n).padStart(2,'0');
@@ -137,16 +137,24 @@ if(location.protocol==='https:'){
    return c?[c.time,c.weather_code,c.cloud_cover,c.precipitation,c.wind_speed_10m,c.temperature_2m,
     report.daily.sunrise[0],report.daily.sunset[0]].join('|'):'';
   }
+  let weatherRetry;
   async function sync(){
    if(busy||document.hidden||!localStorage.getItem(tokenKey))return;
+   clearTimeout(weatherRetry);
    busy=true;status();
    const start=raw;
    try{
     const body={revision:saved?.data.revision??-1,changes:saved?.queue.slice(0,500)??[]};
-    const {snapshot,sky,cityOffset,version}=await request('/sync',body);
+    const {snapshot,sky:report,skyPending,cityOffset,version}=await request('/sync',body);
     if(version&&version!==appVersion)checkShell();
     // Do not overwrite a local action made while a network request was in flight.
     if(start!==raw)return;
+    // Hold the last valid report for the same location while the Mac fetches.
+    // Follow up promptly without delaying or resubmitting a pending punch.
+    const city=snapshot?.city??saved?.data.city, prior=saved?.data.city;
+    const sameCity=city&&prior&&city.latitude===prior.latitude&&city.longitude===prior.longitude&&city.timezone===prior.timezone;
+    const sky=report??(skyPending&&sameCity&&snapshot?.weather!==false?saved?.sky:undefined);
+    if(skyPending)weatherRetry=setTimeout(sync,1000);
     if(snapshot){
      const queue=(saved?.queue??[]).filter(op=>op.seq>snapshot.acknowledged);
      if(queue.length){

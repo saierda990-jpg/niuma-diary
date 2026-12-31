@@ -23,7 +23,7 @@ final class LANServer {
     var origin:String {"https://"+tls.host+":"+String(Self.port)}
     var changed:(()->Void)?
     var status:((String)->Void)?
-    var weather:(()->CityWeather?)?
+    var weather:(()->(report:CityWeather?,pending:Bool))?
     init(_ tls:LANIdentity,folder:URL,ledger:Ledger,resources:URL) throws {
         self.tls=tls; self.ledger=ledger; self.resources=resources
         authFile=folder.appendingPathComponent("phone.digest")
@@ -201,12 +201,14 @@ final class LANServer {
             let snapshot=try ledger.exchange(batch,now:now)
             struct Response:Encodable {
                 let snapshot:PhoneSnapshot?, sky:CityWeather?
-                let cityOffset:Int, version:String?
+                let cityOffset:Int, version:String?, skyPending:Bool
             }
             let city=ledger.book.city ?? .shenzhen
             let offset=TimeZone(identifier:city.timezone)?.secondsFromGMT(for:Date()) ?? 28800
             let version=Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String
-            let response=try JSONEncoder().encode(Response(snapshot:snapshot,sky:weather?(),cityOffset:offset,version:version))
+            let current=weather?()
+            let response=try JSONEncoder().encode(Response(snapshot:snapshot,sky:current?.report,
+                cityOffset:offset,version:version,skyPending:current?.pending ?? false))
             lastSync=Date()
             if snapshot != nil {changed?()}
             reply(c,200,response)

@@ -29,10 +29,9 @@ extension RanchDiary {
                 }
                 svc.changed={ [weak self] in self?.refresh();self?.displayLAN() }
                 svc.weather={ [weak self] in
-                    guard let self, self.ledger.book.weather != false else {return nil}
-                    // A paired phone may be the only visible client of the pasture.
-                    self.syncSky(phoneRequested:true)
-                    return self.weather
+                    guard let self else {return (nil,false)}
+                    self.syncSky()
+                    return (self.forecast.report,self.forecast.pending)
                 }
                 if !svc.paired {UserDefaults.standard.removeObject(forKey:"lanDirectIP")}
                 server=svc

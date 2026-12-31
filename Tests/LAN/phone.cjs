@@ -36,18 +36,27 @@ if(!lab||!fs.existsSync(lab+'/test-pin'))throw Error('Start the isolated LAN tes
  await p.evaluate(()=>{Date.prototype.getTimezoneOffset=()=>0});
  const revision=await p.evaluate(()=>JSON.parse(localStorage.getItem('niuma-phone-v1')).data.revision);
  const epoch=Math.floor(Date.now()/1000);
- const forecast=async (code,temp,label)=>{
+ const forecast=async (code,temp,label,manual=true)=>{
   fs.writeFileSync(lab+'/test-weather.json',JSON.stringify({
    current:{time:epoch,weather_code:code,temperature_2m:temp,cloud_cover:10,precipitation:0,wind_speed_10m:5},
    daily:{sunrise:[epoch-7200],sunset:[epoch+7200]}
   }));
-  await click('#phoneStatus');
-  await p.waitForFunction(text=>document.querySelector('#weatherLabel').textContent.includes(text),label);
+  if(manual)await click('#phoneStatus');
+  await p.waitForFunction(text=>document.querySelector('#weatherLabel').textContent.includes(text),label,{timeout:3000});
   assert.equal(await p.evaluate(()=>state.offset),28800);
   assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('niuma-phone-v1')).data.revision),revision);
  };
  await forecast(0,27,'晴 27°');
- await forecast(61,21,'小雨 21°');
+ fs.writeFileSync(lab+'/weather-pending','');
+ const response=p.waitForResponse(r=>r.url().endsWith('/sync'));
+ await click('#phoneStatus');
+ assert.equal((await (await response).json()).skyPending,true);
+ await wait(100);
+ assert.match(await p.locator('#weatherLabel').textContent(),/晴 27°/);
+ fs.unlinkSync(lab+'/weather-pending');
+ const began=Date.now();
+ await forecast(61,21,'小雨 21°',false);
+ console.log('PASS previous weather stays visible during refresh, automatic update after',Date.now()-began,'ms');
  await ctx.setOffline(true);
  await p.reload();
  await p.waitForFunction(()=>document.querySelector('#weatherLabel').textContent.includes('小雨 21°'));

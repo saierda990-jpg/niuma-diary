@@ -377,12 +377,12 @@ extension RanchDiary {
                 ]
                 for (name,code,temp,cover,mm,wind,label) in cases {
                     let seconds=sampleDate!.timeIntervalSince1970
-                    weather=CityWeather(current:.init(time:seconds,weather_code:code,cloud_cover:cover,precipitation:mm,wind_speed_10m:wind,temperature_2m:temp),daily:.init(sunrise:[seconds-3*3600],sunset:[seconds+8*3600]))
+                    sampleWeather=CityWeather(current:.init(time:seconds,weather_code:code,cloud_cover:cover,precipitation:mm,wind_speed_10m:wind,temperature_2m:temp),daily:.init(sunrise:[seconds-3*3600],sunset:[seconds+8*3600]))
                     refresh()
                     try await check("$('weatherLabel').textContent.endsWith('\(label)') && $('meadow').getAttribute('aria-label').includes('\(label)')")
                     try await capture(name)
                 }
-                weather=nil
+                sampleWeather=nil
                 refresh()
                 try await check("!$('weatherLabel').textContent.includes('°')")
                 print("PASS hot, cool, rain, fog, snow, frost, storm, offline weather")

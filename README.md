@@ -71,7 +71,7 @@
 
 打卡记录和作息保存在 `~/Library/Application Support/牛马日记/records.json`。检查更新和获取天气不会上传打卡记录。应用不连接公司考勤系统。
 
-开启天气后，面板会向 [Open-Meteo](https://open-meteo.com/) 请求所选城市坐标的天气和日出日落数据。搜索城市时会提交搜索词，地名数据来自 [GeoNames](https://www.geonames.org/)。天气数据按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 转成像素场景。无需设备定位，天气关闭或数据不可用时仍有昼夜变化。
+开启天气后，Mac 端启动时及运行期间约每 15 分钟会向 [Open-Meteo](https://open-meteo.com/) 请求所选城市坐标的天气和日出日落数据。面板关闭时仍会刷新。重新打开时会先显示同一城市 90 分钟内的有效天气，关闭天气功能会清除 Mac 上的天气缓存。搜索城市时会提交搜索词，地名数据来自 [GeoNames](https://www.geonames.org/)。天气数据按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 转成像素场景。无需设备定位，天气关闭或数据不可用时仍有昼夜变化。
 
 ## 构建与测试
 

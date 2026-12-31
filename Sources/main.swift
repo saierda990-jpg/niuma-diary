@@ -27,9 +27,9 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
     var lastStage=""
     private var firstInstall = CommandLine.arguments.contains("--first-install")
     var ready = false
-    var weather: CityWeather?
-    var nextForecast=Date.distantPast
-    var fetching=false
+    let forecast=WeatherFeed()
+    var sampleWeather:CityWeather?
+    var weather:CityWeather? { preview ? sampleWeather : forecast.report }
     var pendingCelebration: String?
     var problem = ""
     var lastMinute = ""
@@ -192,15 +192,29 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
         button.image=image
         button.setAccessibilityLabel("牛马日记 · "+title)
     }
+    func searchCity(_ query:String) {
+        cityQuery+=1
+        let request=cityQuery
+        Task {
+            let cities=try? await City.search(query)
+            guard request==cityQuery,let data=try? JSONEncoder().encode(cities) else {return}
+            js("showCities("+String(decoding:data,as:UTF8.self)+")")
+        }
+    }
+    func syncSky() {
+        guard !preview else {return}
+        let city=ledger.book.city ?? .shenzhen
+        forecast.update(ledger.book.weather == false ? nil : city) { [weak self] in self?.refresh() }
+    }
     func refresh() {
         let m=current, b=ledger.book, s=b.days[m.key]
         let status=s?.status(at:m.minute) ?? (b.skipped==m.key || !b.workingDays.contains(m.weekday) ? "今日休息":"未打卡")
         let countdown=s?.countdown(at:m)
         updateMenu(countdown ?? status,shift:s,at:m)
         item?.button?.toolTip=problem.isEmpty ? "牛马日记 · "+status : problem
+        syncSky()
         guard ready else {return}
         let login = SMAppService.mainApp.status
-        syncSky()
         let city=b.city ?? .shenzhen, date=sampleDate ?? Date()
         let offset=TimeZone(identifier:city.timezone)?.secondsFromGMT(for:date) ?? 28800
         let state=PanelState(workdays:b.workingDays,version:Releases.current,timing:b.timing,plan:b.rules,legacy:Schedule(),city:city,offset:offset,timestamp:(sampleDate ?? Date()).timeIntervalSince1970,sky:b.weather == false ? nil : weather,key:m.key,minute:m.minute,weekday:m.weekday,countdown:countdown,book:b,worked:s?.worked(at:m.minute) ?? 0,earliest:s?.leave == .full ? nil:s?.earliest,status:status,login:login == .enabled,approval:login == .requiresApproval,visible:isVisible,reduce:NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
@@ -230,6 +244,7 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
     }
     @objc func resumeAfterWake(_ note:Notification) {
         startLAN()
+        syncSky()
         tick()
     }
     @objc func tick() {
@@ -388,12 +403,11 @@ final class RanchDiary: NSObject, NSApplicationDelegate, NSPopoverDelegate, WKSc
         case "city":
             guard let raw=body["value"],let data=try? JSONSerialization.data(withJSONObject:raw),
                   let city=try? JSONDecoder().decode(City.self,from:data),city.valid else{return}
-            cityQuery+=1;weather=nil;nextForecast = .distantPast
+            cityQuery+=1
             if change({$0.city=city;return true}) {js("citySaved()")}
             return
         case "toggle":
             guard let v=body["value"] as? Bool else{return}
-            if key=="weather" {weather=nil;nextForecast = .distantPast}
             if key=="login" {
                 guard !preview else{return}
                 do {
